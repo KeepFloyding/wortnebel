@@ -1,8 +1,7 @@
 /** Standalone, additive, vocabulary-only JSON v1 format. No scheduling data accepted. */
-import {addEntry,addCollection,normalizeLemma,syncCards,parsePluralForms} from './model.js';
+import {addEntry,addCollection,normalizeLemma,syncCards,parsePluralForms,VALID_PREPOSITIONS,PREPOSITION_CASES} from './model.js';
 export const VOCABULARY_FORMAT='wortnebel-vocabulary';
 export const VOCABULARY_VERSION=1;
-const PREPS=new Set(['an','auf','aus','bei','für','gegen','in','mit','nach','über','um','unter','von','vor','zu','zwischen','durch','ohne','seit','entlang','ab']);
 const POS=new Set(['noun','verb','adjective','adverb','other']);
 const str=(v,max=4000)=>typeof v==='string'?v.trim().slice(0,max):'';
 const words=v=>Array.isArray(v)?v.filter(x=>typeof x==='string').map(x=>str(x,200)).filter(Boolean).slice(0,40):typeof v==='string'?v.split(/[;,]/).map(x=>str(x,200)).filter(Boolean):[];
@@ -34,11 +33,11 @@ export function validateVocabularyList(raw){
   for(const [j,r] of (item.prepositions||[]).entries()){
    const prep=str(r?.preposition,50).toLowerCase(),cas=str(r?.case,30);
    if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!RELATION_FIELDS.has(k))){errors.push(`Zeile ${row}: Ungültige Zusatzfelder in der Präpositionsverbindung.`);invalid=true;break;}
-   if(pos!=='verb'||!PREPS.has(prep)||!['Akkusativ','Dativ'].includes(cas)){
+   if(pos!=='verb'||!VALID_PREPOSITIONS.has(prep)||!(PREPOSITION_CASES[prep]||[]).includes(cas)){
     errors.push(`Zeile ${row}: Ungültige Präposition/Kasus bei ${lemma} (Verbindung ${j+1}).`);invalid=true;break;
    }
    if(relations.some(x=>x.preposition===prep&&x.case===cas))continue;
-   relations.push({preposition:prep,case:cas,context:str(r.context,200),example:str(r.example,500),verified:r.verified!==false,source:str(r.source,250)||'Importierte Wortliste'});
+   relations.push({preposition:prep,case:cas,context:str(r.context,200),example:str(r.example,500),verified:r.verified===true,source:str(r.source,250)||'Importierte Wortliste'});
   }
   if(invalid) return;
   if(relations.length>1&&relations.some(r=>!r.context&&!r.example)){errors.push(`Zeile ${row}: Mehrdeutige Präpositionen bei ${lemma} brauchen Kontexthinweise.`);return;}

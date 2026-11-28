@@ -6,6 +6,37 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||`id-${Date.now()}-${Math.random
 const clean=s=>String(s??'').trim().slice(0,4000);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||min));
 export const EXERCISE_TYPES=['meaning','article','prep','plural'];
+// Shared vocabulary for generated cards and imports. Avoid accepting arbitrary text as a preposition.
+// Grammatical case compatibility for common prepositions (including two-way prepositions).
+export const PREPOSITION_CASES={
+ an:['Akkusativ','Dativ'],auf:['Akkusativ','Dativ'],aus:['Dativ'],bei:['Dativ'],
+ für:['Akkusativ'],gegen:['Akkusativ'],in:['Akkusativ','Dativ'],mit:['Dativ'],
+ nach:['Dativ'],über:['Akkusativ','Dativ'],um:['Akkusativ'],unter:['Akkusativ','Dativ'],
+ von:['Dativ'],vor:['Akkusativ','Dativ'],zu:['Dativ'],zwischen:['Akkusativ','Dativ'],
+ durch:['Akkusativ'],ohne:['Akkusativ'],seit:['Dativ'],entlang:['Akkusativ'],ab:['Dativ'],
+ hinter:['Akkusativ','Dativ'],neben:['Akkusativ','Dativ'],gegenüber:['Dativ']
+};
+export const VALID_PREPOSITIONS=new Set(Object.keys(PREPOSITION_CASES));
+/** Only explicitly confirmed relationships with a case may become review cards. */
+export function validPrepRelation(entry,relation){
+ return entry?.lang==='de' && entry.pos==='verb' && relation?.verified===true
+   && typeof relation.id==='string' && relation.id.trim().length>0
+   && typeof relation.preposition==='string' && VALID_PREPOSITIONS.has(relation.preposition.trim().toLowerCase())
+   && (PREPOSITION_CASES[relation.preposition.trim().toLowerCase()]||[]).includes(relation.case);
+}
+/** Multiple meanings require a source-provided German hint to identify the intended construction. */
+export function eligiblePrepRelation(entry,relation){
+ if(!validPrepRelation(entry,relation))return false;
+ const verified=(entry.relations||[]).filter(r=>validPrepRelation(entry,r));
+ return verified.length<=1 || Boolean(String(relation.context||relation.example||'').trim());
+}
+/** Reused at generation, scheduling and free practice to prevent stale imported cards leaking through. */
+export function cardIsValid(data,card,entry=data.entries.find(e=>e.id===card.entryId)){
+ if(!entry||!card)return false;
+ if(card.kind==='prep')return (entry.relations||[]).some(r=>r.id===card.relationId&&eligiblePrepRelation(entry,r));
+ return true;
+}
+
 export const exerciseType=kind=>kind==='meaning-front'||kind==='meaning-reverse'?'meaning':kind;
 export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:5,newDailyByType:{meaning:5,article:5,prep:5,plural:5},maxInterval:365,resetHour:4,lookupConsent:false});
 export const newData=()=>({version:6,entries:[],cards:[],collections:[],reviewLog:[],settings:defaultSettings(),migrationReport:[],createdAt:Date.now()});
@@ -28,7 +59,7 @@ export function addEntry(data,attrs){
  if(dup)throw Error(`„${lemma}“ ist bereits in Wörter vorhanden.`);
  const e=entryTemplate(lemma,{...attrs,lang,id:attrs.id||uid(),lemma,article:attrs.article||articleFrom(attrs.lemma),createdAt:attrs.createdAt||Date.now(),updatedAt:Date.now()});
  if(e.article&&!e.pos)e.pos='noun';
- e.relations=Array.isArray(attrs.relations)?attrs.relations:[];
+ e.relations=Array.isArray(attrs.relations)?attrs.relations.map(r=>({...r,id:typeof r.id==='string'&&r.id.trim()?r.id:uid()})):[];
  e.collectionIds=Array.isArray(attrs.collectionIds)?attrs.collectionIds:[];
  data.entries.push(e);syncCards(data);return e;
 }
@@ -58,7 +89,7 @@ export function syncCards(data){
     if(e.meaning?.trim()) add('meaning-front'); // Reverse exercises remain archived, never recreated.
     if(e.lang!=='en'&&e.pos==='noun'&&['der','die','das'].includes(e.article))add('article');
     if(confirmedPluralForms(e).length)add('plural');
-    if(e.lang!=='en')for(const r of e.relations||[])if(r.verified&&r.preposition&&['Akkusativ','Dativ'].includes(r.case))add('prep',r.id);
+    if(e.lang==='de')for(const r of e.relations||[])if(eligiblePrepRelation(e,r))add('prep',r.id);
   }
   for(const c of data.cards)if(!required.has(cardKey(c.entryId,c.kind,c.relationId)))c.archived=true;
   return data;
@@ -150,7 +181,7 @@ export function readData(raw){
   const verified=e.pluralVerified===true||(raw.version===4&&pluralForms.length>0&&e.pluralVerified!==false);
   return {...entryTemplate(e.lemma),...e,pluralForms,plural:pluralForms[0]||'',
     pluralVerified:verified,pluralStatus:e.pluralStatus&&e.pluralStatus!=='unknown'?e.pluralStatus:(verified?'verified':'unknown'),
-    relations:Array.isArray(e.relations)?e.relations:[],collectionIds:Array.isArray(e.collectionIds)?e.collectionIds:[]};
+    relations:Array.isArray(e.relations)?e.relations.map(r=>({...r,id:typeof r.id==='string'&&r.id.trim()?r.id:uid()})):[],collectionIds:Array.isArray(e.collectionIds)?e.collectionIds:[]};
  });
  data.version=6;
  data.cards=data.cards.filter(c=>c&&typeof c.id==='string'&&typeof c.entryId==='string'&&c.schedule);
@@ -167,7 +198,7 @@ export function updateEntry(data,id,changes){
 }
 export function deleteEntry(data,id){data.entries=data.entries.filter(e=>e.id!==id);data.cards=data.cards.filter(c=>c.entryId!==id);for(const col of data.collections)col.entryIds=(col.entryIds||[]).filter(x=>x!==id);}
 export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);return col;}
-export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id===c.entryId);if(!e||c.suspended||c.archived)return false;
+export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id===c.entryId);if(!e||c.suspended||c.archived||!cardIsValid(data,c,e))return false;
  if(filter.type&&filter.type!=='all'){
    const kind=filter.type==='meaning'?c.kind==='meaning-front':c.kind===filter.type;
    if(!kind)return false;
@@ -180,12 +211,13 @@ export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id
  */
 export function dailyStats(data,at=Date.now(),filter={}) {
  const hour=data.settings.resetHour??4,day=getDayKey(at,hour);
- const logs=data.reviewLog.filter(l=>l.cardId&&getDayKey(l.at,hour)===day);
+ const liveCards=new Map(data.cards.filter(c=>!c.archived&&cardIsValid(data,c)).map(c=>[c.id,c]));
+ const logs=data.reviewLog.filter(l=>l.cardId&&liveCards.has(l.cardId)&&getDayKey(l.at,hour)===day);
  const graded=new Set(logs.map(l=>l.cardId));
  const reviewedEntries=new Set(logs.map(l=>l.entryId).filter(Boolean));
- const introduced=new Set(data.cards.filter(c=>c.introducedAt&&getDayKey(c.introducedAt,hour)===day).map(c=>c.id));
+ const introduced=new Set(data.cards.filter(c=>liveCards.has(c.id)&&c.introducedAt&&getDayKey(c.introducedAt,hour)===day).map(c=>c.id));
  // Retain older V4.1 introduction markers when present.
- for(const c of data.cards)if(!introduced.has(c.id)&&c.lastIntroducedAt&&getDayKey(c.lastIntroducedAt,hour)===day)introduced.add(c.id);
+ for(const c of data.cards)if(liveCards.has(c.id)&&!introduced.has(c.id)&&c.lastIntroducedAt&&getDayKey(c.lastIntroducedAt,hour)===day)introduced.add(c.id);
  const introducedByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,0]));
  for(const c of data.cards)if(introduced.has(c.id)&&introducedByType[exerciseType(c.kind)]!==undefined)introducedByType[exerciseType(c.kind)]++;
  const limits=data.settings.newDailyByType||Object.fromEntries(EXERCISE_TYPES.map(t=>[t,data.settings.newDaily??5]));
@@ -261,6 +293,7 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random){
 }
 export function recordGrade(data,cardId,grade,at=Date.now()){
  const card=data.cards.find(c=>c.id===cardId);if(!card)throw Error('Karte nicht gefunden.');
+ if(!matchingCard(data,card))throw Error('Diese Übung ist nicht mehr verfügbar.');
  const day=getDayKey(at,data.settings.resetHour),already=data.reviewLog.filter(x=>x.cardId===cardId&&getDayKey(x.at,data.settings.resetHour)===day);
  const old=structuredClone(card.schedule);
  const next=reviewResult(card.schedule,grade,data.settings,at);

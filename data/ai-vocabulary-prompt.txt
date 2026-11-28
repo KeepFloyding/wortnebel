@@ -21,7 +21,7 @@ Optionale Felder (bitte, soweit verlässlich, ergänzen):
 - "translation": natürliche ENGLISCHE Übersetzung.
 - "example": ein einfacher natürlicher DEUTSCHER Beispielsatz.
 - "synonyms", "antonyms": Listen von Texten (leere Listen erlaubt).
-- "prepositions": Liste von Verbverbindungen: "preposition" (z. B. "auf"), "case" (GENAU "Akkusativ" oder "Dativ"), optional "context", "example", "verified", "source". Nur für Verben. Verwende bei mehrdeutigen Verben einen deutschen Kontexthinweis, damit die Quizantwort eindeutig ist. Setze "verified": false, wenn unsicher.
+- "prepositions": Liste von Verbverbindungen: "preposition" (z. B. "auf"), "case" (GENAU "Akkusativ" oder "Dativ"), optional "context", "example", "verified", "source". Nur für Verben. Verwende bei mehrdeutigen Verben einen deutschen Kontexthinweis, damit die Quizantwort eindeutig ist. Setze "verified": true ausschließlich bei überprüften Verbindungen. Ohne explizites "verified": true wird keine Präpositionsübung erstellt. Setze "verified": false, wenn unsicher.
 - "source": Quelle oder "redaktionell erstellt".
 - "confidence": Hinweis auf geprüfte oder nicht sicher belegte Angaben.
 

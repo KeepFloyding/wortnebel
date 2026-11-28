@@ -1,4 +1,4 @@
-import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType} from './model.js';
+import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
 import {lookupVocabulary} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
@@ -22,7 +22,7 @@ function header(kicker,title,description='',extra=''){return `<header class="top
 function typeLabel(kind){return kind==='meaning-front'||kind==='meaning-reverse'?'Bedeutung':kind==='article'?'Artikel':kind==='plural'?'Pluralformen':'Präpositionen';}
 function typeBadge(kind){return `<span class="chip">${typeLabel(kind)}</span>`;}
 function cardCounts(){return {words:data.entries.filter(e=>e.lang==='de').length,english:data.entries.filter(e=>e.lang==='en').length,cards:data.cards.filter(c=>!c.suspended&&!c.archived).length};}
-function filteredCards(type='all',collection='all',hardOnly=false){return data.cards.filter(c=>{const e=data.entries.find(x=>x.id===c.entryId);return e&&!c.archived&&!c.suspended&&(!hardOnly||(c.schedule?.difficulty>=7||['hard','again'].includes(c.schedule?.lastGrade)))&&(type==='all'||(type==='meaning'?c.kind.startsWith('meaning'):c.kind===type))&&(collection==='all'||e.collectionIds.includes(collection));});}
+function filteredCards(type='all',collection='all',hardOnly=false){return data.cards.filter(c=>matchingCard(data,c,{type,collection})&&(!hardOnly||(c.schedule?.difficulty>=7||['hard','again'].includes(c.schedule?.lastGrade))));}
 function collectionOptions(value='all'){return `<option value="all">Alle Sammlungen</option>`+data.collections.map(c=>`<option value="${H(c.id)}" ${c.id===value?'selected':''}>${H(c.name)}</option>`).join('');}
 function homeView(){
  const s=dailyStats(data,now(),filter),totalPossible=buildQueue(data,filter).length;
@@ -36,7 +36,7 @@ function homeView(){
   <div class="stat"><span class="stat-num">${completed}<span style="font-size:19px;color:#9bad9c">/${max}</span></span><div class="stat-name">Heute gelernt</div></div>
  </section>
  <div style="height:18px"></div>
- <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${totalPossible>0?`${totalPossible} Übungen warten auf dich.`:'Du bist für heute auf dem Laufenden.'}</h2><p>${totalPossible>0?'Wortnebel wählt passende Karten und mischt sie für dich.':'Die nächsten Karten erscheinen, sobald sie wieder fällig sind.'}</p><div class="hero-buttons"><button class="btn light big" data-action="start-review" ${totalPossible?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button><button class="btn light big" data-action="start-practice" ${filteredCards(filter.type,filter.collection,filter.hardOnly).length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
+ <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${totalPossible>0?`${totalPossible} Übungen warten auf dich.`:'Du bist für heute auf dem Laufenden.'}</h2><p>${totalPossible>0?'Wortnebel wählt passende Karten und mischt sie für dich.':'Die nächsten Karten erscheinen, sobald sie wieder fällig sind.'}</p><div class="hero-buttons"><button class="btn light big" data-action="start-review" ${totalPossible?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button><button class="btn light big" data-action="start-practice" ${filteredCards('all',filter.collection,false).length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
  <div class="section-heading"><h2 class="section-title">Lernen eingrenzen</h2><span class="soft tiny">Optional</span></div>
  <div class="filter-card"><div class="filters">
   <div class="field"><label for="filter-type">Übungstyp</label><select class="select" id="filter-type"><option value="all">Alle Übungstypen</option><option value="meaning" ${filter.type==='meaning'?'selected':''}>Bedeutungen</option><option value="article" ${filter.type==='article'?'selected':''}>Artikel</option><option value="prep" ${filter.type==='prep'?'selected':''}>Präpositionen</option><option value="plural" ${filter.type==='plural'?'selected':''}>Pluralformen</option></select></div>
@@ -110,7 +110,7 @@ function studyView(){
   return finishedView();
  }
  const c=data.cards.find(c=>c.id===session.queue[session.index]);const e=data.entries.find(e=>e.id===c?.entryId);
- if(!c||!e)return `<p>Diese Karte wurde nicht gefunden.</p><button class="btn" data-action="stop-review">Zurück</button>`;
+ if(!c||!e||!cardIsValid(data,c,e))return `<p>Diese Übung ist nicht mehr verfügbar.</p><button class="btn" data-action="stop-review">Zurück</button>`;
  const rel=(e.relations||[]).find(r=>r.id===c.relationId);
  let prompt='',answer='',hint='',details='';
  if(c.kind==='meaning-front'){
@@ -155,10 +155,34 @@ function startReview(){const queue=buildQueue(data,filter,now());if(!queue.lengt
 function grade(grade){if(!session||session.mode==='practice'||!session.revealed||session.busy)return;session.busy=true;
  try{const c=data.cards.find(c=>c.id===session.queue[session.index]);if(!c)return;
  const result=recordGrade(data,c.id,grade,now());session.done++;if(result.wasNew)session.newDone++;session.index++;session.revealed=false;persist();render();}finally{session.busy=false;}}
-function startPractice(){
- const cards=shuffle(filteredCards(filter.type,filter.collection,filter.hardOnly));
- if(!cards.length){toast('Keine passenden Übungen vorhanden.');return;}
- session={mode:'practice',queue:cards.map(c=>c.id),index:0,filter:{...filter},revealed:false,done:0,newDone:0};view='study';render();
+/** Separate free-practice setup: meaning is the default, regardless of scheduled Lernen filters. */
+function openPracticeSetup(){
+ openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
+ <div class="modal-content">
+  <p class="help">Übe beliebig oft – ohne Tageslimit und ohne Änderung deines FSRS-Lernstands.</p>
+  <div class="field"><label for="practice-type">Übungstyp</label><select class="select" id="practice-type">
+   <option value="meaning" selected>Bedeutungen</option><option value="all">Alle Übungstypen</option>
+   <option value="article">Artikel</option><option value="prep">Präpositionen</option><option value="plural">Pluralformen</option>
+  </select></div>
+  <div class="field" style="margin-top:14px"><label for="practice-collection">Sammlung</label><select class="select" id="practice-collection">${collectionOptions(filter.collection)}</select></div>
+  <label class="checkline" style="margin-top:14px"><input type="checkbox" id="practice-hard" ${filter.hardOnly?'checked':''}> Nur schwierige Karten</label>
+  <div id="practice-available" role="status" aria-live="polite"></div>
+  <div class="modal-footer"><button class="btn" data-action="close-dialog">Abbrechen</button><button class="btn primary" id="practice-go" data-action="confirm-practice">Üben starten</button></div>
+ </div>`);
+ updatePracticeAvailability();
+}
+function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'meaning',collection:$('#practice-collection')?.value||'all',hardOnly:$('#practice-hard')?.checked||false};}
+function updatePracticeAvailability(){
+ if(!$('#practice-available'))return;
+ const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.hardOnly).length;
+ const unavailable=options.type==='prep'&&!filteredCards('prep',options.collection,false).length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.':'Keine passenden Übungen verfügbar. Füge neue Wörter hinzu oder passe die Filter an.';
+ $('#practice-available').innerHTML=count?`<p class="help">${count} passende Übungen verfügbar.</p>`:`<div class="notice">${unavailable}<br><button class="btn sm" data-action="practice-open-words" style="margin-top:10px">Wörter öffnen</button></div>`;
+ $('#practice-go').disabled=!count;
+}
+function startPractice(options=selectedPracticeFilter()){
+ const cards=shuffle(filteredCards(options.type,options.collection,options.hardOnly));
+ if(!cards.length){updatePracticeAvailability();return;}
+ closeDialog();session={mode:'practice',queue:cards.map(c=>c.id),index:0,filter:{...options},revealed:false,done:0,newDone:0};view='study';render();
 }
 function nextPractice(){if(!session||session.mode!=='practice')return;
  const prior=session.queue[session.index];session.done++;session.index++;
@@ -269,7 +293,9 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
  if(action==='close-dialog'){closeDialog();return;}
  if(action==='lookup'){lookupForm();return;}
  if(action==='start-review'){startReview();return;}
- if(action==='start-practice'){startPractice();return;}
+ if(action==='start-practice'){openPracticeSetup();return;}
+ if(action==='confirm-practice'){startPractice();return;}
+ if(action==='practice-open-words'){closeDialog();route('words');return;}
  if(action==='next-practice'){nextPractice();return;}
  if(action==='review-collection'){filter.collection=id;filter.type='all';route('home');startReview();return;}
  if(action==='reveal'&&session){session.revealed=true;render();return;}
@@ -305,6 +331,7 @@ document.addEventListener('change',event=>{
  if(event.target.id==='filter-type'){filter.type=event.target.value;render();}
  if(event.target.id==='filter-collection'){filter.collection=event.target.value;render();}
  if(event.target.id==='filter-hard'){filter.hardOnly=event.target.checked;render();}
+ if(['practice-type','practice-collection','practice-hard'].includes(event.target.id))updatePracticeAvailability();
  if(event.target.id==='word-pos'){wordType=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='word-col'){collectionFilter=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='set-consent'){data.settings.lookupConsent=event.target.checked;persist();toast(event.target.checked?'Online-Abfragen erlaubt.':'Online-Abfragen deaktiviert.');}
