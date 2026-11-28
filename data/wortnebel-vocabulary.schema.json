@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/wortnebel/vocabulary-v1.schema.json",
+  "title": "Wortnebel vocabulary-only import version 1",
+  "type": "object",
+  "required": ["format", "version", "collection", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "wortnebel-vocabulary"},
+    "version": {"const": 1},
+    "collection": {"type": "string", "minLength": 1, "maxLength": 100},
+    "entries": {"type": "array", "minItems": 1, "maxItems": 1500, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "optionalText": {"type": ["string", "null"]},
+    "entry": {
+      "type": "object", "required": ["word", "partOfSpeech"], "additionalProperties": false,
+      "properties": {
+        "word": {"type": "string", "minLength": 1, "maxLength": 150},
+        "partOfSpeech": {"enum": ["noun", "verb", "adjective", "adverb", "other"]},
+        "article": {"enum": ["der", "die", "das", null]},
+        "plural": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+        "pluralVerified": {"type": "boolean"},
+        "pluralSource": {"$ref": "#/$defs/optionalText"},
+        "meaning": {"$ref": "#/$defs/optionalText"},
+        "translation": {"$ref": "#/$defs/optionalText"},
+        "example": {"$ref": "#/$defs/optionalText"},
+        "synonyms": {"type": "array", "items": {"type": "string"}},
+        "antonyms": {"type": "array", "items": {"type": "string"}},
+        "prepositions": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
+        "source": {"$ref": "#/$defs/optionalText"},
+        "confidence": {"$ref": "#/$defs/optionalText"}
+      }
+    },
+    "relation": {
+      "type": "object", "required": ["preposition", "case"], "additionalProperties": false,
+      "properties": {
+        "preposition": {"enum": ["an", "auf", "aus", "bei", "für", "gegen", "in", "mit", "nach", "über", "um", "unter", "von", "vor", "zu", "zwischen", "durch", "ohne", "seit", "entlang", "ab"]},
+        "case": {"enum": ["Akkusativ", "Dativ"]},
+        "context": {"type": "string"},
+        "example": {"type": "string"},
+        "verified": {"type": "boolean"},
+        "source": {"type": "string"}
+      }
+    }
+  }
+}

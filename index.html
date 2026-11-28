@@ -10,13 +10,19 @@
   <aside class="sidebar">
     <div class="brand"><img class="brand-logo" src="./icon.svg" alt="" width="45" height="45"><span><strong>Wortnebel</strong><small>WORT FÜR WORT</small></span></div>
     <nav aria-label="Hauptnavigation" id="desktop-nav"></nav>
-    <div class="sidebar-foot"><span class="mini-dot"></span> Privat · lokal gespeichert<br><small>Version 4.1</small></div>
+    <section class="sidebar-support" aria-label="Wortnebel unterstützen">
+      <div class="support-heading"><span aria-hidden="true">☕</span><span>Wortnebel unterstützen</span></div>
+      <p>Gefällt dir Wortnebel? Unterstütze die Weiterentwicklung mit einem Kaffee.</p>
+      <a class="btn sm support-link" href="https://buymeacoffee.com/keepfloyding" target="_blank" rel="noopener noreferrer">Kaffee spendieren <span aria-hidden="true">↗</span></a>
+    </section>
+    <div class="sidebar-foot"><span class="mini-dot"></span> Privat · lokal gespeichert<br><small>Version 4.2.1</small></div>
   </aside>
   <main class="main" id="main" tabindex="-1"></main>
 </div>
 <nav class="mobile-nav" id="mobile-nav" aria-label="Hauptnavigation"></nav>
 <dialog id="edit-dialog" class="dialog"><div id="dialog-body"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="vocab-input" accept="application/json,.json" hidden>
 <input type="file" id="backup-input" accept="application/json,.json" hidden>
 <script type="module" src="./app.js"></script>
 </body></html>
