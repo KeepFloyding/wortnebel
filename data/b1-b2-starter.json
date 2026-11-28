@@ -1,0 +1,1479 @@
+{
+  "format": "wortnebel-vocabulary",
+  "version": 1,
+  "collection": "B1–B2 Starterwortschatz",
+  "entries": [
+    {
+      "word": "die Abteilung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Abteilungen"
+      ],
+      "meaning": "Ein Bereich einer Firma oder Organisation.",
+      "translation": "department",
+      "example": "Unsere Abteilung entwickelt neue Produkte.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Ablauf",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Abläufe"
+      ],
+      "meaning": "Die Reihenfolge, in der etwas geschieht.",
+      "translation": "process, sequence",
+      "example": "Der Ablauf des Projekts ist gut geplant.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Anlage",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Anlagen"
+      ],
+      "meaning": "Eine technische Einrichtung oder ein größeres System.",
+      "translation": "facility, system",
+      "example": "Die neue Anlage verbraucht weniger Energie.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Anliegen",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Anliegen"
+      ],
+      "meaning": "Eine Sache, die jemandem wichtig ist.",
+      "translation": "concern, request",
+      "example": "Ich möchte mein Anliegen kurz erklären.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Anteil",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Anteile"
+      ],
+      "meaning": "Ein Teil von einer größeren Menge.",
+      "translation": "share, proportion",
+      "example": "Sein Anteil an der Arbeit war groß.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Auftrag",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Aufträge"
+      ],
+      "meaning": "Eine Aufgabe, die man erledigen soll.",
+      "translation": "order, assignment",
+      "example": "Wir haben einen neuen Auftrag erhalten.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Aufwand",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Aufwände"
+      ],
+      "meaning": "Die Zeit, Arbeit oder Mittel für eine Aufgabe.",
+      "translation": "effort, expenditure",
+      "example": "Der Aufwand für die Reparatur ist hoch.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Aussage",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Aussagen"
+      ],
+      "meaning": "Etwas, das jemand sagt oder behauptet.",
+      "translation": "statement",
+      "example": "Diese Aussage muss überprüft werden.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Auswirkung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Auswirkungen"
+      ],
+      "meaning": "Eine Folge, die etwas anderes verursacht.",
+      "translation": "impact, consequence",
+      "example": "Die Änderung hat Auswirkungen auf das Team.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Bedarf",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Bedarfe"
+      ],
+      "meaning": "Die Menge, die man von etwas braucht.",
+      "translation": "need, demand",
+      "example": "Der Bedarf an Fachkräften steigt.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Begrenzung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Begrenzungen"
+      ],
+      "meaning": "Eine Grenze, die etwas einschränkt.",
+      "translation": "limit, restriction",
+      "example": "Für die Teilnehmerzahl gibt es eine Begrenzung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Beschwerde",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Beschwerden"
+      ],
+      "meaning": "Eine Mitteilung, dass man unzufrieden ist.",
+      "translation": "complaint",
+      "example": "Die Kundin hat eine Beschwerde eingereicht.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Bewerbung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Bewerbungen"
+      ],
+      "meaning": "Unterlagen, mit denen man sich um eine Stelle bewirbt.",
+      "translation": "job application",
+      "example": "Ich habe meine Bewerbung gestern abgeschickt.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Einrichtung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Einrichtungen"
+      ],
+      "meaning": "Ein Ort oder eine Organisation mit einer bestimmten Aufgabe.",
+      "translation": "institution, facility",
+      "example": "Die Einrichtung bietet Sprachkurse an.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Einschätzung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Einschätzungen"
+      ],
+      "meaning": "Eine persönliche Beurteilung einer Situation.",
+      "translation": "assessment",
+      "example": "Deine Einschätzung hilft uns bei der Planung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Entwurf",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Entwürfe"
+      ],
+      "meaning": "Eine erste Version eines Textes oder Plans.",
+      "translation": "draft, design",
+      "example": "Der Entwurf muss noch überarbeitet werden.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Erkenntnis",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Erkenntnisse"
+      ],
+      "meaning": "Etwas Neues, das man verstanden hat.",
+      "translation": "insight, finding",
+      "example": "Aus dem Versuch haben wir wichtige Erkenntnisse gewonnen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Fachkraft",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Fachkräfte"
+      ],
+      "meaning": "Eine Person mit einer bestimmten beruflichen Ausbildung.",
+      "translation": "skilled worker",
+      "example": "Die Firma sucht erfahrene Fachkräfte.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Frist",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Fristen"
+      ],
+      "meaning": "Ein Zeitraum, in dem etwas erledigt sein muss.",
+      "translation": "deadline",
+      "example": "Die Frist endet am Freitag.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Genehmigung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Genehmigungen"
+      ],
+      "meaning": "Eine offizielle Erlaubnis für etwas.",
+      "translation": "approval, permit",
+      "example": "Für den Umbau brauchen wir eine Genehmigung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Gerät",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Geräte"
+      ],
+      "meaning": "Ein technischer Gegenstand mit einer bestimmten Funktion.",
+      "translation": "device, appliance",
+      "example": "Das Gerät misst die Temperatur.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Gewohnheit",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Gewohnheiten"
+      ],
+      "meaning": "Etwas, das man regelmäßig tut.",
+      "translation": "habit",
+      "example": "Tägliches Lesen ist eine gute Gewohnheit.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Grenze",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Grenzen"
+      ],
+      "meaning": "Ein Punkt, an dem etwas endet.",
+      "translation": "boundary, limit",
+      "example": "Wir müssen unsere Grenzen kennen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Hinweis",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Hinweise"
+      ],
+      "meaning": "Eine Information, die auf etwas aufmerksam macht.",
+      "translation": "hint, indication",
+      "example": "Danke für den hilfreichen Hinweis.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Hintergrund",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Hintergründe"
+      ],
+      "meaning": "Die Umstände, die etwas erklären.",
+      "translation": "background, context",
+      "example": "Kennst du die Hintergründe dieser Entscheidung?",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Kenntnis",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Kenntnisse"
+      ],
+      "meaning": "Wissen über ein bestimmtes Gebiet.",
+      "translation": "knowledge",
+      "example": "Gute Deutschkenntnisse sind hier wichtig.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Kompromiss",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Kompromisse"
+      ],
+      "meaning": "Eine Lösung, bei der beide Seiten nachgeben.",
+      "translation": "compromise",
+      "example": "Nach langer Diskussion fanden wir einen Kompromiss.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Leistung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Leistungen"
+      ],
+      "meaning": "Das Ergebnis einer Arbeit oder Anstrengung.",
+      "translation": "performance, achievement",
+      "example": "Ihre Leistung hat sich deutlich verbessert.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Mangel",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Mängel"
+      ],
+      "meaning": "Etwas, das fehlt oder nicht richtig funktioniert.",
+      "translation": "defect, shortage",
+      "example": "Bei der Prüfung wurden mehrere Mängel gefunden.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Merkmal",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Merkmale"
+      ],
+      "meaning": "Eine Eigenschaft, an der man etwas erkennt.",
+      "translation": "characteristic, feature",
+      "example": "Ein wichtiges Merkmal ist die einfache Bedienung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Nachweis",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Nachweise"
+      ],
+      "meaning": "Ein Dokument oder Beleg, der etwas bestätigt.",
+      "translation": "proof, evidence",
+      "example": "Bitte reichen Sie den Nachweis bis Montag ein.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Netzwerk",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Netzwerke"
+      ],
+      "meaning": "Eine Gruppe verbundener Personen oder Systeme.",
+      "translation": "network",
+      "example": "Das Unternehmen hat ein großes Netzwerk.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Nutzung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Nutzungen"
+      ],
+      "meaning": "Die Verwendung einer Sache.",
+      "translation": "use, utilisation",
+      "example": "Die Nutzung der Geräte ist kostenlos.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Pflicht",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Pflichten"
+      ],
+      "meaning": "Etwas, das man tun muss.",
+      "translation": "duty, obligation",
+      "example": "Die Einhaltung der Regeln ist unsere Pflicht.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Planung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Planungen"
+      ],
+      "meaning": "Das Vorbereiten eines zukünftigen Vorhabens.",
+      "translation": "planning",
+      "example": "Eine sorgfältige Planung spart Zeit.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Prüfung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Prüfungen"
+      ],
+      "meaning": "Eine Kontrolle von Wissen oder von einer Sache.",
+      "translation": "exam, inspection",
+      "example": "Die Prüfung findet im Dezember statt.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Regelung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Regelungen"
+      ],
+      "meaning": "Eine festgelegte Vorschrift oder Vereinbarung.",
+      "translation": "regulation, arrangement",
+      "example": "Für Homeoffice gibt es eine neue Regelung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Ressource",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Ressourcen"
+      ],
+      "meaning": "Etwas, das für eine Aufgabe verfügbar ist.",
+      "translation": "resource",
+      "example": "Wir müssen unsere Ressourcen sinnvoll nutzen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Rückmeldung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Rückmeldungen"
+      ],
+      "meaning": "Eine Antwort oder Beurteilung zu etwas.",
+      "translation": "feedback, response",
+      "example": "Ich freue mich über deine Rückmeldung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Schritt",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Schritte"
+      ],
+      "meaning": "Ein einzelner Teil eines größeren Vorgangs.",
+      "translation": "step",
+      "example": "Der nächste Schritt ist die Messung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Schwierigkeit",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Schwierigkeiten"
+      ],
+      "meaning": "Ein Problem, das etwas komplizierter macht.",
+      "translation": "difficulty",
+      "example": "Beim Aufbau gab es einige Schwierigkeiten.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Vorschrift",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Vorschriften"
+      ],
+      "meaning": "Eine Regel, die eingehalten werden muss.",
+      "translation": "regulation, rule",
+      "example": "Wir müssen die Vorschriften beachten.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Standpunkt",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Standpunkte"
+      ],
+      "meaning": "Eine Meinung zu einem bestimmten Thema.",
+      "translation": "point of view",
+      "example": "Ich verstehe deinen Standpunkt.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Störung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Störungen"
+      ],
+      "meaning": "Ein Problem, das den normalen Ablauf unterbricht.",
+      "translation": "malfunction, disruption",
+      "example": "Wegen einer Störung steht die Maschine still.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Umstellung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Umstellungen"
+      ],
+      "meaning": "Der Wechsel zu einem anderen Verfahren.",
+      "translation": "changeover, transition",
+      "example": "Die Umstellung auf das neue System dauert eine Woche.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Verfahren",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Verfahren"
+      ],
+      "meaning": "Eine bestimmte Methode, um etwas zu erreichen.",
+      "translation": "procedure, process",
+      "example": "Das neue Verfahren benötigt weniger Wasser.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Vereinbarung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Vereinbarungen"
+      ],
+      "meaning": "Eine gemeinsam getroffene Abmachung.",
+      "translation": "agreement",
+      "example": "Wir haben eine schriftliche Vereinbarung getroffen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "der Vergleich",
+      "partOfSpeech": "noun",
+      "article": "der",
+      "plural": [
+        "Vergleiche"
+      ],
+      "meaning": "Das Prüfen von Gemeinsamkeiten und Unterschieden.",
+      "translation": "comparison",
+      "example": "Der Vergleich zeigt deutliche Unterschiede.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "das Verhältnis",
+      "partOfSpeech": "noun",
+      "article": "das",
+      "plural": [
+        "Verhältnisse"
+      ],
+      "meaning": "Eine Beziehung zwischen Personen oder Größen.",
+      "translation": "relationship, ratio",
+      "example": "Wir haben ein gutes Verhältnis zu den Nachbarn.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "die Zielsetzung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": [
+        "Zielsetzungen"
+      ],
+      "meaning": "Ein Ziel, das man erreichen möchte.",
+      "translation": "objective, goal-setting",
+      "example": "Unsere Zielsetzung ist eine höhere Qualität.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "abschließen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas zu Ende bringen oder verbindlich vereinbaren.",
+      "translation": "to complete, conclude",
+      "example": "Wir schließen das Projekt nächste Woche ab.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "anbieten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Jemandem etwas zur Verfügung stellen.",
+      "translation": "to offer",
+      "example": "Der Kurs bietet praktische Übungen an.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "anerkennen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas offiziell oder persönlich akzeptieren.",
+      "translation": "to recognise, acknowledge",
+      "example": "Die Behörde erkennt die Ausbildung an.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "anpassen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas an neue Bedingungen angleichen.",
+      "translation": "to adapt, adjust",
+      "example": "Wir passen den Plan an die Situation an.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "an",
+          "case": "Akkusativ",
+          "context": "an neue Bedingungen",
+          "example": "Wir passen die Maschine an die neuen Anforderungen an.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "anstreben",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Ein bestimmtes Ziel erreichen wollen.",
+      "translation": "to aim for",
+      "example": "Sie strebt eine Führungsposition an.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "aufbauen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas Schritt für Schritt herstellen oder entwickeln.",
+      "translation": "to build up, assemble",
+      "example": "Wir bauen ein neues Messsystem auf.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "aufklären",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Einen unklaren Sachverhalt verständlich machen.",
+      "translation": "to clarify, explain",
+      "example": "Die Untersuchung soll den Fehler aufklären.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "über",
+          "case": "Akkusativ",
+          "context": "jemanden informieren",
+          "example": "Die Ärztin klärt den Patienten über die Risiken auf.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "ausführen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Aufgabe oder Tätigkeit erledigen.",
+      "translation": "to carry out",
+      "example": "Das Team führt den Versuch morgen aus.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "ausgleichen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Einen Unterschied oder Nachteil kleiner machen.",
+      "translation": "to compensate, balance",
+      "example": "Wir müssen die Mehrkosten ausgleichen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beantragen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine offizielle Bitte um etwas stellen.",
+      "translation": "to apply for",
+      "example": "Sie beantragt eine neue Bewilligung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beeinflussen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Wirkung auf etwas oder jemanden haben.",
+      "translation": "to influence",
+      "example": "Das Wetter beeinflusst unsere Pläne.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "begründen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Gründe für eine Entscheidung nennen.",
+      "translation": "to justify, explain",
+      "example": "Kannst du deine Meinung begründen?",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beobachten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas über längere Zeit aufmerksam ansehen.",
+      "translation": "to observe",
+      "example": "Wir beobachten die Temperaturentwicklung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "berücksichtigen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas bei einer Entscheidung beachten.",
+      "translation": "to take into account",
+      "example": "Bitte berücksichtige auch die Kosten.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beschleunigen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas schneller machen.",
+      "translation": "to accelerate",
+      "example": "Die neue Software beschleunigt den Prozess.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beschränken",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas auf einen bestimmten Umfang begrenzen.",
+      "translation": "to restrict, limit",
+      "example": "Wir beschränken die Anzahl der Teilnehmer.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "auf",
+          "case": "Akkusativ",
+          "context": "auf eine bestimmte Menge",
+          "example": "Wir beschränken uns auf drei Vorschläge.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "bestätigen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Sagen oder zeigen, dass etwas richtig ist.",
+      "translation": "to confirm",
+      "example": "Bitte bestätige den Termin per E-Mail.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "beurteilen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Sich eine Meinung über die Qualität von etwas bilden.",
+      "translation": "to assess",
+      "example": "Wir müssen die Ergebnisse sorgfältig beurteilen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "durchführen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine geplante Maßnahme tatsächlich machen.",
+      "translation": "to conduct, carry out",
+      "example": "Wir führen nächste Woche einen Test durch.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "einführen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas Neues in Gebrauch nehmen.",
+      "translation": "to introduce, implement",
+      "example": "Die Firma führt ein neues System ein.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "einschätzen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Situation nach eigener Erfahrung beurteilen.",
+      "translation": "to assess, estimate",
+      "example": "Ich kann das Risiko noch nicht einschätzen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "einhalten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Sich an Regeln oder Termine halten.",
+      "translation": "to comply with, meet",
+      "example": "Wir müssen die Frist einhalten.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "einreichen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Dokumente offiziell abgeben.",
+      "translation": "to submit",
+      "example": "Bitte reiche die Unterlagen online ein.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "entstehen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Neu beginnen oder sich bilden.",
+      "translation": "to arise, develop",
+      "example": "Bei der Reaktion entsteht Wärme.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "enttäuschen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Erwartungen oder Hoffnungen nicht erfüllen.",
+      "translation": "to disappoint",
+      "example": "Das Ergebnis hat mich enttäuscht.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "erfordern",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas notwendig machen.",
+      "translation": "to require",
+      "example": "Die Reparatur erfordert viel Geduld.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "erhöhen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Menge oder einen Wert größer machen.",
+      "translation": "to increase",
+      "example": "Wir erhöhen den Druck vorsichtig.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "erleichtern",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas weniger schwierig machen.",
+      "translation": "to make easier",
+      "example": "Die Anleitung erleichtert die Bedienung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "feststellen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas durch Beobachtung erkennen.",
+      "translation": "to determine, notice",
+      "example": "Wir haben einen kleinen Fehler festgestellt.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "fördern",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Entwicklung aktiv unterstützen.",
+      "translation": "to support, promote",
+      "example": "Die Schule fördert selbstständiges Lernen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "gewährleisten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Dafür sorgen, dass etwas sicher funktioniert.",
+      "translation": "to ensure",
+      "example": "Regelmäßige Kontrollen gewährleisten die Qualität.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "hervorheben",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas besonders deutlich machen.",
+      "translation": "to emphasise, highlight",
+      "example": "Ich möchte einen Vorteil hervorheben.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "hinweisen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Jemanden auf etwas aufmerksam machen.",
+      "translation": "to point out",
+      "example": "Der Lehrer weist auf einen Fehler hin.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "auf",
+          "case": "Akkusativ",
+          "context": "auf eine Tatsache",
+          "example": "Sie weist auf die neuen Regeln hin.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "informieren",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Jemandem wichtige Informationen geben.",
+      "translation": "to inform",
+      "example": "Wir informieren die Kunden rechtzeitig.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "über",
+          "case": "Akkusativ",
+          "context": "Information über etwas",
+          "example": "Wir informieren alle über die Änderungen.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "mitteilen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Jemandem eine Nachricht geben.",
+      "translation": "to communicate, inform",
+      "example": "Bitte teile mir das Ergebnis mit.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "nachdenken",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas gründlich überlegen.",
+      "translation": "to think about, reflect",
+      "example": "Ich muss noch über den Vorschlag nachdenken.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "über",
+          "case": "Akkusativ",
+          "context": "über ein Thema",
+          "example": "Sie denkt über einen Umzug nach.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "nachweisen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Mit Belegen zeigen, dass etwas stimmt.",
+      "translation": "to prove, demonstrate",
+      "example": "Die Messung weist den Fehler nach.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "überarbeiten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Einen Text oder Plan verbessern.",
+      "translation": "to revise",
+      "example": "Wir überarbeiten den Entwurf.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "übernehmen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Eine Aufgabe oder Verantwortung annehmen.",
+      "translation": "to take over",
+      "example": "Sie übernimmt die Leitung des Projekts.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "umgehen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Sich in einer bestimmten Weise verhalten.",
+      "translation": "to deal with, handle",
+      "example": "Er kann gut mit Kritik umgehen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "mit",
+          "case": "Dativ",
+          "context": "mit einer Situation",
+          "example": "Sie geht ruhig mit Problemen um.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "unterscheiden",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Unterschiede zwischen Dingen erkennen.",
+      "translation": "to distinguish",
+      "example": "Wir unterscheiden zwischen Ursache und Wirkung.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "zwischen",
+          "case": "Dativ",
+          "context": "zwischen zwei Möglichkeiten",
+          "example": "Wir unterscheiden zwischen zwei Lösungen.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "unterstützen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Jemandem bei etwas helfen.",
+      "translation": "to support",
+      "example": "Meine Kollegen unterstützen mich.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "verändern",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas anders machen oder werden lassen.",
+      "translation": "to change, modify",
+      "example": "Die neue Regel verändert den Ablauf.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "vermeiden",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Dafür sorgen, dass etwas nicht geschieht.",
+      "translation": "to avoid",
+      "example": "Wir versuchen, Fehler zu vermeiden.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "verzichten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas freiwillig nicht nutzen oder nehmen.",
+      "translation": "to do without",
+      "example": "Ich verzichte heute auf das Auto.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {
+          "preposition": "auf",
+          "case": "Akkusativ",
+          "context": "auf etwas verzichten",
+          "example": "Wir verzichten auf zusätzliche Kosten.",
+          "source": "Redaktionell geprüfte feste Verbindung"
+        }
+      ],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "vorbeugen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas tun, damit ein Problem nicht entsteht.",
+      "translation": "to prevent",
+      "example": "Regelmäßige Wartung beugt Störungen vor.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "wahrnehmen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas bemerken oder einen Termin nutzen.",
+      "translation": "to notice, attend",
+      "example": "Ich nehme den Termin morgen wahr.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "weiterentwickeln",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Etwas verbessern und ausbauen.",
+      "translation": "to develop further",
+      "example": "Wir wollen die Methode weiterentwickeln.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "widersprechen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Sagen, dass eine Aussage nicht stimmt.",
+      "translation": "to contradict",
+      "example": "Ich muss dieser Behauptung widersprechen.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    },
+    {
+      "word": "zusammenfassen",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Die wichtigsten Punkte kurz darstellen.",
+      "translation": "to summarise",
+      "example": "Kannst du die Ergebnisse zusammenfassen?",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wortnebel B1–B2 · redaktionell erstellt"
+    }
+  ]
+}

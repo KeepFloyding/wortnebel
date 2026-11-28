@@ -1,0 +1,71 @@
+Erstelle eine herunterladbare UTF-8-JSON-Datei mit einer deutschen Vokabelliste für die kostenlose Lern-App **Wortnebel**. Wenn du keine Datei erzeugen kannst, gib ausschließlich gültiges JSON ohne Markdown oder Erklärtext aus.
+
+Wortnebel erwartet das Format "wortnebel-vocabulary", Version 1 (NICHT eine komplette App-Sicherung). Es speichert deutsche Grundformen zentral und erzeugt automatisch Übungen zu Bedeutung, Artikel, Pluralformen und Verbpräpositionen. Die App erzeugt selbst Karten-IDs und Lernpläne. Schreibe deshalb NIEMALS Felder für Karten-IDs, reviewLog, schedule, dueAt, difficulty, stability, FSRS oder persönliche Einstellungen.
+
+Exakte Struktur auf oberster Ebene:
+- "format": genau "wortnebel-vocabulary"
+- "version": Zahl 1
+- "collection": Name der gewünschten Sammlung als Text
+- "entries": Liste mit einem Objekt pro einzigartigem deutschen Wort
+
+Jedes Wortobjekt enthält mindestens:
+- "word": deutsche Grundform (Nomen möglichst mit Artikel, z. B. "die Entscheidung"; Verben im Infinitiv, z. B. "warten")
+- "partOfSpeech": einer der Werte "noun", "verb", "adjective", "adverb", "other"
+
+Optionale Felder (bitte, soweit verlässlich, ergänzen):
+- "article": "der", "die", "das" oder null. Nur für Nomen!
+- "plural": Pluralstamm ohne Artikel, zum Beispiel "Entscheidungen" oder Liste mehrerer Formen. Bei nicht vorhandenem/unbekanntem Plural null.
+- "pluralVerified": true nur wenn Form durch verlässliche Quelle oder sichere manuelle Prüfung bestätigt ist, sonst false. Unbestätigte Plurale werden NICHT zu Übungen.
+- "pluralSource": Quellenangabe für den Plural.
+- "meaning": eine kurze, eindeutige, natürlich klingende DEUTSCHE Erklärung (etwa B1–B2).
+- "translation": natürliche ENGLISCHE Übersetzung.
+- "example": ein einfacher natürlicher DEUTSCHER Beispielsatz.
+- "synonyms", "antonyms": Listen von Texten (leere Listen erlaubt).
+- "prepositions": Liste von Verbverbindungen: "preposition" (z. B. "auf"), "case" (GENAU "Akkusativ" oder "Dativ"), optional "context", "example", "verified", "source". Nur für Verben. Verwende bei mehrdeutigen Verben einen deutschen Kontexthinweis, damit die Quizantwort eindeutig ist. Setze "verified": false, wenn unsicher.
+- "source": Quelle oder "redaktionell erstellt".
+- "confidence": Hinweis auf geprüfte oder nicht sicher belegte Angaben.
+
+Achte auf korrektes Deutsch, tatsächliche Pluralformen, passende Kasus und idiomatische Sätze. Erfinde keine Pluralform und keine Verbpräposition. Verwende Wiktionary oder geeignete Wörterbücher zur Überprüfung, soweit verfügbar. Für unsichere Angaben verwende null/[] oder "verified": false. Keine doppelten Wörter; unterscheide unterschiedliche Bedeutungen nicht durch eine zweite identische Grundform. Alle Texte sollen mit JSON-Strings korrekt escaped sein. Keine HTML-Tags.
+
+Vollständiges Beispiel, das Wortnebel direkt importieren kann:
+{
+  "format": "wortnebel-vocabulary",
+  "version": 1,
+  "collection": "Meine B2-Wörter",
+  "entries": [
+    {
+      "word": "die Entscheidung",
+      "partOfSpeech": "noun",
+      "article": "die",
+      "plural": "Entscheidungen",
+      "pluralVerified": true,
+      "pluralSource": "Wiktionary",
+      "meaning": "Eine Wahl zwischen mehreren Möglichkeiten.",
+      "translation": "decision",
+      "example": "Die Entscheidung war nicht einfach.",
+      "synonyms": ["Wahl", "Beschluss"],
+      "antonyms": [],
+      "prepositions": [],
+      "source": "Wiktionary",
+      "confidence": "geprüft"
+    },
+    {
+      "word": "warten",
+      "partOfSpeech": "verb",
+      "article": null,
+      "plural": null,
+      "meaning": "Bleiben, bis etwas passiert.",
+      "translation": "to wait",
+      "example": "Ich warte auf den Bus.",
+      "synonyms": [],
+      "antonyms": [],
+      "prepositions": [
+        {"preposition": "auf", "case": "Akkusativ", "context": "auf eine Person oder ein Ereignis", "example": "Ich warte auf den Bus.", "verified": true, "source": "Wiktionary"}
+      ],
+      "source": "Wiktionary",
+      "confidence": "geprüft"
+    }
+  ]
+}
+
+Erzeuge jetzt die vom Nutzer gewünschten Wörter und Sammlung. Validiere die JSON-Syntax, bevor du die Datei ausgibst. Die Wortliste wird in Wortnebel über Einstellungen → Wortliste importieren HINZUGEFÜGT; sie ersetzt keine bestehenden Daten.
