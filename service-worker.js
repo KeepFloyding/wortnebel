@@ -1,4 +1,4 @@
-const CACHE='wortnebel-offline-v4-2-3-starter-lists';
+const CACHE='wortnebel-offline-v4-2-3-review-continuity';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./model.js','./scheduler.js','./dictionary.js','./vocabulary-import.js','./data/b1-b2-starter.json','./data/a1-starter.json','./data/wortnebel-vocabulary.schema.json','./data/ai-vocabulary-prompt.txt','./offline-dictionary.js','./manifest.webmanifest','./icon.svg','./wortnebel-logo.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon.ico'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('wordnest-offline-')||k.startsWith('wortnebel-offline-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addCollection,
+  addEntry,
+  buildQueue,
+  dailyStats,
+  formatReviewDate,
+  getEntryReviewSummary,
+  getVocabularyRows,
+  newData,
+  readData,
+  recordGrade
+} from '../model.js';
+import {emptySchedule} from '../scheduler.js';
+
+const DAY=86400000;
+const AT=new Date(2026,10,29,12).getTime();
+
+function setup({maxDaily=30,meaningDaily=5}={}){
+ const data=newData();
+ data.settings.maxDaily=maxDaily;
+ data.settings.newDailyByType={meaning:meaningDaily,article:5,prep:5,plural:5};
+ return {data,a:addCollection(data,'Sammlung A'),b:addCollection(data,'Sammlung B')};
+}
+
+function addMeaning(data,collection,lemma){
+ const entry=addEntry(data,{lemma,lang:'de',pos:'other',meaning:`Bedeutung ${lemma}`,collectionIds:[collection.id]});
+ const card=data.cards.find(c=>c.entryId===entry.id&&c.kind==='meaning-front');
+ card.schedule=emptySchedule(AT);
+ return {entry,card};
+}
+
+function setReviewed(card,dueAt=AT){
+ card.schedule={...emptySchedule(dueAt-DAY),reps:1,lastReview:dueAt-DAY,dueAt,state:'review',stability:1,difficulty:5};
+}
+
+test('building a queue does not introduce its unanswered cards',()=>{
+ const {data,a}=setup();
+ for(let i=0;i<20;i++)addMeaning(data,a,`Wort ${i}`);
+ const queue=buildQueue(data,{collection:a.id},AT,()=>0);
+ assert.equal(queue.length,5);
+ assert.equal(new Set(queue.map(card=>card.id)).size,queue.length);
+ assert.ok(queue.every(card=>card.schedule.reps===0&&!card.introducedAt&&!card.lastIntroducedAt));
+ assert.equal(dailyStats(data,AT,{collection:a.id}).introducedByType.meaning,0);
+});
+
+test('only answered new cards consume slots shared across collections',()=>{
+ const {data,a,b}=setup();
+ const aCards=[],bCards=[];
+ for(let i=0;i<20;i++)aCards.push(addMeaning(data,a,`A-Wort ${i}`).card);
+ for(let i=0;i<20;i++)bCards.push(addMeaning(data,b,`B-Wort ${i}`).card);
+ const firstQueue=buildQueue(data,{collection:a.id},AT,()=>0);
+ for(const card of firstQueue.slice(0,2))recordGrade(data,card.id,'good',AT);
+ assert.ok(firstQueue.slice(2).every(card=>card.schedule.reps===0&&!card.introducedAt));
+ const secondQueue=buildQueue(data,{collection:b.id},AT,()=>0);
+ assert.equal(secondQueue.length,3);
+ assert.ok(secondQueue.every(card=>bCards.includes(card)));
+ assert.equal(dailyStats(data,AT,{collection:b.id}).introducedByType.meaning,2);
+ assert.equal(aCards.filter(card=>card.schedule.reps===0).length,18);
+});
+
+test('loading old data clears only unreviewed queue-introduction markers',()=>{
+ const {data,a}=setup();
+ const abandoned=addMeaning(data,a,'Abgebrochen').card;
+ abandoned.introducedAt=AT;abandoned.lastIntroducedAt=AT;abandoned.pendingIntroduction=true;
+ abandoned.schedule.pendingIntroduction=true;
+ const reviewed=addMeaning(data,a,'Bewertet').card;
+ setReviewed(reviewed,AT+DAY);reviewed.introducedAt=AT;
+ data.reviewLog.push({cardId:reviewed.id,entryId:reviewed.entryId,at:AT,grade:'good'});
+ const scheduleBefore=structuredClone(reviewed.schedule);
+ const loaded=readData(JSON.parse(JSON.stringify(data)));
+ const cleaned=loaded.cards.find(card=>card.id===abandoned.id);
+ const kept=loaded.cards.find(card=>card.id===reviewed.id);
+ assert.equal(cleaned.introducedAt,undefined);
+ assert.equal(cleaned.lastIntroducedAt,undefined);
+ assert.equal(cleaned.pendingIntroduction,undefined);
+ assert.equal(cleaned.schedule.pendingIntroduction,undefined);
+ assert.deepEqual(kept.schedule,scheduleBefore);
+ assert.equal(kept.introducedAt,AT);
+ assert.equal(loaded.reviewLog.length,1);
+});
+
+test('grading a new card records its introduction once',()=>{
+ const {data,a}=setup();
+ const {card}=addMeaning(data,a,'Erstes Wort');
+ recordGrade(data,card.id,'good',AT);
+ const introducedAt=card.introducedAt;
+ recordGrade(data,card.id,'good',AT+DAY);
+ assert.equal(card.introducedAt,introducedAt);
+ assert.equal(dailyStats(data,AT).introducedByType.meaning,1);
+});
+
+test('additional batches bypass recommendations but remain capped at five',()=>{
+ const {data,a}=setup({maxDaily:1,meaningDaily:1});
+ const completed=addMeaning(data,a,'Schon gelernt').card;
+ setReviewed(completed,AT+DAY);
+ data.reviewLog.push({cardId:completed.id,entryId:completed.entryId,at:AT,grade:'good'});
+ const extra=[];
+ for(let i=0;i<8;i++)extra.push(addMeaning(data,a,`Zusatz ${i}`).card);
+ assert.equal(buildQueue(data,{},AT,()=>0).length,0);
+ const queue=buildQueue(data,{},AT,()=>0,{mode:'additional-new',batchSize:5});
+ assert.equal(queue.length,5);
+ assert.ok(queue.every(card=>extra.includes(card)));
+ for(const card of queue)recordGrade(data,card.id,'good',AT+60*60*1000);
+ assert.equal(dailyStats(data,AT+60*60*1000).reviewedToday,6);
+ assert.equal(buildQueue(data,{},AT,()=>0,{mode:'additional-new',batchSize:5}).length,3);
+});
+
+test('additional reviews include due cards, exclude future cards, and respect collections',()=>{
+ const {data,a,b}=setup({maxDaily:1});
+ const graded=addMeaning(data,a,'Heute gelernt').card;
+ setReviewed(graded,AT+10*DAY);
+ data.reviewLog.push({cardId:graded.id,entryId:graded.entryId,at:AT,grade:'good'});
+ const dueA=addMeaning(data,a,'Überfällig A').card;setReviewed(dueA,AT-DAY);
+ const dueB=addMeaning(data,b,'Überfällig B').card;setReviewed(dueB,AT-DAY);
+ const future=addMeaning(data,a,'Später').card;setReviewed(future,AT+DAY);
+ const queue=buildQueue(data,{collection:a.id},AT,()=>0,{mode:'additional-reviews',batchSize:5});
+ assert.deepEqual(queue.map(card=>card.id),[dueA.id]);
+ assert.ok(queue.every(card=>card.schedule.dueAt<=AT));
+});
+
+test('review summaries use the earliest active card date and local date labels',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const cards=data.cards.filter(card=>card.entryId===entry.id);
+ assert.equal(cards.length,3);
+ setReviewed(cards.find(card=>card.kind==='meaning-front'),AT-2*DAY);
+ setReviewed(cards.find(card=>card.kind==='article'),AT);
+ setReviewed(cards.find(card=>card.kind==='plural'),AT+10*DAY);
+ const summary=getEntryReviewSummary(data,entry,AT);
+ assert.equal(summary.state,'overdue');
+ assert.equal(summary.nextDueAt,AT-2*DAY);
+ assert.equal(summary.cards.length,3);
+ assert.equal(formatReviewDate(AT,AT),'Heute fällig');
+ assert.match(formatReviewDate(AT-2*DAY,AT),/^Überfällig seit \d{2}\.\d{2}\.2026$/);
+ assert.match(formatReviewDate(AT+DAY,AT),/^morgen, \d{2}\.\d{2}\.2026$/);
+});
+
+test('review sorting and status filters compose with search and collection',()=>{
+ const {data,a,b}=setup();
+ const {entry:overdue}=addMeaning(data,a,'Alpha');
+ const overdueCard=data.cards.find(card=>card.entryId===overdue.id);setReviewed(overdueCard,AT-DAY);
+ const {entry:today}=addMeaning(data,a,'Heute');
+ const todayCard=data.cards.find(card=>card.entryId===today.id);setReviewed(todayCard,AT);
+ const {entry:soon}=addMeaning(data,a,'Beta');
+ const soonCard=data.cards.find(card=>card.entryId===soon.id);setReviewed(soonCard,AT+2*DAY);
+ addMeaning(data,a,'Gamma');
+ addMeaning(data,b,'Delta');
+ const next7=getVocabularyRows(data,{status:'next7',at:AT});
+ assert.deepEqual(next7.map(row=>row.entry.lemma),['Beta']);
+ assert.deepEqual(getVocabularyRows(data,{status:'overdue',at:AT}).map(row=>row.entry.lemma),['Alpha']);
+ assert.deepEqual(getVocabularyRows(data,{status:'today',at:AT}).map(row=>row.entry.lemma),['Heute']);
+ const overdueFirst=getVocabularyRows(data,{sort:'review-earliest',at:AT});
+ assert.deepEqual(overdueFirst.slice(0,3).map(row=>row.entry.lemma),['Alpha','Heute','Beta']);
+ assert.equal(overdueFirst.at(-1).review.state,'never');
+ const newestFirst=getVocabularyRows(data,{sort:'review-latest',at:AT});
+ assert.equal(newestFirst.at(-1).review.state,'never');
+ const combined=getVocabularyRows(data,{search:'beta',collection:a.id,status:'next7',sort:'az',at:AT});
+ assert.deepEqual(combined.map(row=>row.entry.lemma),['Beta']);
+ assert.deepEqual(getVocabularyRows(data,{status:'never',collection:a.id,at:AT}).map(row=>row.entry.lemma),['Gamma']);
+});
+
+test('review summaries exclude archived, suspended, and invalid cards',()=>{
+ const {data,a}=setup();
+ const {entry,card}=addMeaning(data,a,'Archiviert');
+ setReviewed(card,AT-DAY);card.archived=true;
+ assert.equal(getEntryReviewSummary(data,entry,AT).state,'none');
+ const suspended=addMeaning(data,a,'Ausgesetzt');
+ setReviewed(suspended.card,AT-DAY);suspended.card.suspended=true;
+ assert.equal(getEntryReviewSummary(data,suspended.entry,AT).state,'none');
+ const verb=addEntry(data,{lemma:'sich freuen',lang:'de',pos:'verb',meaning:'glücklich sein',collectionIds:[a.id]});
+ data.cards.push({id:'invalid-preposition',entryId:verb.id,kind:'prep',relationId:'missing',schedule:emptySchedule(AT)});
+ assert.equal(getEntryReviewSummary(data,verb,AT).state,'none');
+});

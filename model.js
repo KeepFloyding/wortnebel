@@ -161,6 +161,16 @@ export function migrateLegacy(raw,at=Date.now()){
  data.migrationReport.unshift(`${data.entries.length} Wörter und ${data.cards.length} Übungen importiert. Originale globale Bewertungsprotokolle bleiben erhalten; individuelle Verlaufsdaten waren im V2-Backup nicht vorhanden.`);
  return data;
 }
+export function reconcileUnreviewedIntroductions(data){
+ const reviewed=new Set(data.reviewLog.filter(log=>typeof log.cardId==='string').map(log=>log.cardId));
+ let cleared=0;
+ for(const card of data.cards){
+  if(Number(card.schedule?.reps||0)!==0||reviewed.has(card.id))continue;
+  if(!card.introducedAt&&!card.lastIntroducedAt&&!card.pendingIntroduction&&!card.schedule?.pendingIntroduction)continue;
+  delete card.introducedAt;delete card.lastIntroducedAt;delete card.pendingIntroduction;if(card.schedule)delete card.schedule.pendingIntroduction;cleared++;
+ }
+ return cleared;
+}
 export function readData(raw){
  if(!raw||typeof raw!=='object')throw Error('Ungültige Sicherung.');
  if(raw.version!==4&&raw.version!==5&&raw.version!==6)return migrateLegacy(raw);
@@ -188,7 +198,7 @@ export function readData(raw){
  data.reviewLog=Array.isArray(data.reviewLog)?data.reviewLog:[];
  // Restore old reverse cards as archived historical evidence, not live exercises.
  for(const c of data.cards)if(c.kind==='meaning-reverse')c.archived=true;
- syncCards(data);return data;
+ syncCards(data);reconcileUnreviewedIntroductions(data);return data;
 }
 export function updateEntry(data,id,changes){
  const e=data.entries.find(e=>e.id===id);if(!e)throw Error('Wort nicht gefunden.');
@@ -205,6 +215,55 @@ export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id
  }
  if(filter.collection&&filter.collection!=='all'&&!(e.collectionIds||[]).includes(filter.collection))return false;
  return true;
+}
+export function getEntryReviewSummary(data,entry,at=Date.now()){
+ const cards=data.cards.filter(c=>c.entryId===entry.id&&!c.suspended&&!c.archived&&cardIsValid(data,c,entry));
+ const learned=cards.filter(c=>Number(c.schedule?.reps)>0&&Number.isFinite(Number(c.schedule?.dueAt))&&Number(c.schedule.dueAt)>0)
+  .sort((a,b)=>a.schedule.dueAt-b.schedule.dueAt);
+ if(!cards.length)return {state:'none',nextDueAt:null,cards};
+ if(!learned.length)return {state:'never',nextDueAt:null,cards};
+ const nextDueAt=Number(learned[0].schedule.dueAt),today=new Date(at);today.setHours(0,0,0,0);
+ const dueDay=new Date(nextDueAt);dueDay.setHours(0,0,0,0);
+ const next7End=new Date(at);next7End.setDate(next7End.getDate()+7);
+ let state='future';
+ if(nextDueAt<=at&&dueDay<today)state='overdue';
+ else if(nextDueAt<=at&&dueDay.getTime()===today.getTime())state='today';
+ else if(nextDueAt>at&&nextDueAt<=next7End.getTime())state='next7';
+ return {state,nextDueAt,cards};
+}
+export function formatReviewDate(timestamp,at=Date.now()){
+ const date=new Date(timestamp),today=new Date(at);today.setHours(0,0,0,0);
+ const dueDay=new Date(date);dueDay.setHours(0,0,0,0);
+ const formatted=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}).format(date);
+ if(timestamp<=at&&dueDay<today)return `Überfällig seit ${formatted}`;
+ if(timestamp<=at&&dueDay.getTime()===today.getTime())return 'Heute fällig';
+ if(timestamp>at&&dueDay.getTime()===today.getTime())return `Heute um ${new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'}).format(date)}`;
+ const tomorrow=new Date(today);tomorrow.setDate(tomorrow.getDate()+1);
+ if(dueDay.getTime()===tomorrow.getTime())return `morgen, ${formatted}`;
+ return formatted;
+}
+export function getVocabularyRows(data,{search='',wordType='all',collection='all',status='all',sort='az',at=Date.now()}={}){
+ const term=search.toLocaleLowerCase('de-DE').trim();
+ const rows=data.entries.filter(e=>(wordType==='all'||e.pos===wordType||(wordType==='en'&&e.lang==='en'))
+   &&(collection==='all'||e.collectionIds.includes(collection))
+   &&[e.lemma,e.meaning,e.translation,e.article,e.synonyms].join(' ').toLocaleLowerCase('de-DE').includes(term))
+  .map(entry=>({entry,review:getEntryReviewSummary(data,entry,at)}))
+  .filter(row=>status==='all'||row.review.state===status);
+ const alpha=(a,b)=>a.entry.lemma.localeCompare(b.entry.lemma,'de');
+ rows.sort((a,b)=>{
+  if(sort==='az')return alpha(a,b);
+  if(sort==='za')return alpha(b,a);
+  if(sort==='added-oldest'||sort==='added-newest'){
+   const difference=(Number(a.entry.createdAt)||0)-(Number(b.entry.createdAt)||0);
+   return sort==='added-oldest'?difference:-difference;
+  }
+  const aUndated=a.review.nextDueAt===null,bUndated=b.review.nextDueAt===null;
+  if(aUndated!==bUndated)return aUndated?1:-1;
+  if(aUndated)return alpha(a,b);
+  const difference=a.review.nextDueAt-b.review.nextDueAt;
+  return sort==='review-latest'?-difference:difference;
+ });
+ return rows;
 }
 /** Daily limits count unique cards globally, but new introductions separately by exercise kind.
  * This also avoids a filtered session creating extra slots after a different type was studied.
@@ -246,22 +305,27 @@ export function spaceSiblings(cards,rng=Math.random){
  }
  return output;
 }
-export function buildQueue(data,filter={},at=Date.now(),rng=Math.random){
+export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options={}){
  const s=dailyStats(data,at,filter),due=[],newCards=[];
- let capacity=s.reviewRemaining;
+ const mode=options.mode||'daily',batchSize=Math.max(1,Math.floor(options.batchSize||5));
+ let capacity=mode==='daily'?s.reviewRemaining:batchSize;
  const dueChosenEntries=new Set(s.reviewedEntries);
- const retry=s.due.filter(c=>c.schedule.state==='relearning'&&s.graded.has(c.id));
- for(const c of shuffle(retry,rng))due.push(c); // no extra unique-card allowance
- for(const c of shuffle(s.due.filter(c=>!retry.includes(c)),rng)){
+ const retry=mode==='additional-new'?[]:s.due.filter(c=>c.schedule.state==='relearning'&&s.graded.has(c.id));
+ for(const c of shuffle(retry,rng)){
+  if(mode!=='daily'&&due.length>=batchSize)break;
+  due.push(c);
+ } // no extra unique-card allowance for same-card relearning retries
+ if(mode!=='daily')capacity=Math.max(0,batchSize-due.length);
+ for(const c of shuffle(mode==='additional-new'?[]:s.due.filter(c=>!retry.includes(c)),rng)){
   if(capacity<=0)break;
   if(dueChosenEntries.has(c.entryId))continue;
   due.push(c);dueChosenEntries.add(c.entryId);capacity--;
  }
  // Existing in-progress new cards have first priority; a session restart must not lose them.
- const newCandidates=shuffle(s.fresh,rng);
+ const newCandidates=shuffle(mode==='additional-reviews'?[]:s.fresh,rng);
  const chosen=new Set();
  const select=(type,preferred)=>{
-  let remaining=s.newRemainingByType[type];
+  let remaining=mode==='additional-new'?Infinity:s.newRemainingByType[type];
   const candidates=newCandidates.filter(c=>exerciseType(c.kind)===type&&!chosen.has(c.id));
   candidates.sort((a,b)=>{
    const aIntroduced=s.introduced.has(a.id)?0:1,bIntroduced=s.introduced.has(b.id)?0:1;
@@ -270,6 +334,7 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random){
   });
   for(const c of candidates){
    if(capacity<=0)break;
+   if(mode==='additional-new'&&s.introduced.has(c.id))continue;
    if(!s.introduced.has(c.id)&&remaining<=0)continue;
    if(s.introduced.has(c.id)&&s.graded.has(c.id))continue;
    newCards.push(c);chosen.add(c.id);capacity--;

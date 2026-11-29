@@ -62,3 +62,12 @@
 /* Keep the privacy footer at the bottom when support is hidden for study. */
 .sidebar-support[hidden] + .sidebar-foot{margin-top:auto}
 @media(min-width:701px){.sidebar{overflow-y:auto}.sidebar-support,.sidebar-foot{flex-shrink:0}}
+.word-review-controls{margin-bottom:18px}
+.word-review-controls .field{width:min(100%,320px)}
+.word-entry-row{align-items:flex-start}
+.word-entry-row .item-actions{flex:none}
+.word-schedules{margin-top:7px}
+.word-schedules summary{padding:5px 0}
+.schedule-list{max-width:560px}
+.schedule-row{display:flex;justify-content:space-between;gap:14px;padding:5px 0;color:var(--muted);font-size:12px}
+@media(max-width:700px){.word-review-controls .field{width:100%}.schedule-row{align-items:flex-start;flex-direction:column;gap:2px}}
