@@ -7,6 +7,8 @@ const H=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&g
 const now=()=>Date.now();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`r${now()}${Math.random()}`;
 let pendingVocabulary=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+const STARTER_LISTS=['b1-b2-starter.json','a1-starter.json'];
+const STARTER_LISTS_KEY='wortnebel-starter-lists-v1';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){alert('Lokales Speichern nicht möglich. Bitte eine JSON-Sicherung exportieren. '+e.message);}}
 function load(){try{
  const v4=localStorage.getItem(KEY);if(v4)return readData(JSON.parse(v4));
@@ -60,7 +62,7 @@ function wordList(){
  return `<div class="list-row"><div class="grow"><div class="item-title">${e.article?H(e.article)+' ':''}${H(e.lemma)} ${e.lang==='en'?'<span class="pill amber">EN · Bestand</span>':''}</div><div class="item-sub">${H(e.meaning||e.translation||'Bedeutung ergänzen')} · ${active} Übungen</div></div><div class="item-actions"><button class="icon-btn" data-action="edit-entry" data-id="${H(e.id)}" aria-label="${H(e.lemma)} bearbeiten">✎</button></div></div>`;
  }).join(''):'<div class="empty"><strong>Keine Wörter gefunden.</strong>Suchbegriff oder Filter anpassen.</div>'}${filtered.length>500?'<p class="soft tiny">Es werden die ersten 500 Wörter angezeigt.</p>':''}</div>`;
 }
-function wordsView(){return header('DEIN WORTSCHATZ','Wörter','Ein Wort, viele Möglichkeiten.',`<div class="row wrap"><button class="btn sm" data-action="add-starter">Starterwortschatz hinzufügen</button><button class="btn primary" data-action="new-entry">+ Wort hinzufügen</button></div>`)+`
+function wordsView(){return header('DEIN WORTSCHATZ','Wörter','Ein Wort, viele Möglichkeiten.',`<div class="row wrap"><button class="btn primary" data-action="new-entry">+ Wort hinzufügen</button></div>`)+`
  <div class="word-filterbar" style="margin-bottom:18px"><input id="word-search" class="input" placeholder="Wort oder Bedeutung suchen …" value="${H(search)}" aria-label="Wörter suchen"><select id="word-pos" class="select" aria-label="Wortart"><option value="all">Alle Wortarten</option>${[['noun','Nomen'],['verb','Verben'],['adjective','Adjektive'],['adverb','Adverbien'],['en','English']].map(([key,label])=>`<option value="${key}" ${wordType===key?'selected':''}>${label}</option>`).join('')}</select><select id="word-col" class="select" aria-label="Sammlung wählen">${collectionOptions(collectionFilter)}</select></div>
  <div id="word-list">${wordList()}</div>`;}
 function collectionsView(){return header('ORDNUNG FÜR DEIN WISSEN','Sammlungen','Thematische Listen – ohne doppelte Karten.',`<button class="btn primary" data-action="new-collection">+ Sammlung</button>`)+`
@@ -87,8 +89,8 @@ function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS',
  <div class="section-heading"><h2 class="section-title">Wörterbuch</h2></div>
  <section class="card"><label class="checkline"><input type="checkbox" id="set-consent" ${s.lookupConsent?'checked':''}> Online-Suche bei Wiktionary und MyMemory erlauben</label><p class="help">Nur bei Zustimmung werden Wörter an externe Dienste übertragen. Gespeicherte Wörter sind offline lernbar. Verb-Präpositionen müssen weiterhin überprüft werden.</p></section>
  <div class="section-heading"><h2 class="section-title">Sicherung & Daten</h2></div>
- <section class="card"><h3>Wortliste hinzufügen</h3><p class="help">Füge KI-erstellte Wortlisten hinzu, ohne Wörter oder Lernfortschritte zu verlieren. Vor dem Einfügen siehst du eine Vorschau.</p>
- <div class="row wrap"><button class="btn primary" data-action="import-vocab">Wortliste importieren</button><button class="btn" data-action="add-starter">Starterwortschatz hinzufügen</button></div>
+ <section class="card"><h3>Wortliste hinzufügen</h3><p class="help">Die Starterwortschätze A1 und B1–B2 werden automatisch hinzugefügt. Eigene Wortlisten kannst du ergänzen, ohne Wörter oder Lernfortschritte zu verlieren. Vor dem Einfügen siehst du eine Vorschau.</p>
+ <div class="row wrap"><button class="btn primary" data-action="import-vocab">Wortliste importieren</button></div>
  <div class="divider"></div><h3>KI-Prompt für Wortlisten erstellen</h3><p class="help">Mit einem externen KI-Assistenten Wortlisten im richtigen Format erstellen.</p>
  <div class="row wrap"><button class="btn" data-action="copy-ai-prompt">Prompt kopieren</button><button class="btn" data-action="download-ai-prompt">Prompt herunterladen</button><button class="btn sm" data-action="download-vocab-schema">JSON-Schema</button></div>
  <div class="divider"></div><h3>Vollständige Sicherung</h3><div class="row wrap"><button class="btn" data-action="export">Sicherung exportieren</button><button class="btn" data-action="import">Sicherung wiederherstellen</button></div>
@@ -265,16 +267,16 @@ function saveSettings(){const get=(id,min,max)=>Math.max(min,Math.min(max,+$('#'
  s.retention=get('set-retention',80,95)/100;s.maxDaily=get('set-maxDaily',5,300);s.newDailyByType=Object.fromEntries(['meaning','article','prep','plural'].map(t=>[t,get('set-new-'+t,0,30)]));s.maxInterval=get('set-maxInterval',30,36500);s.resetHour=get('set-resetHour',0,23);
  persist();toast('Lernrhythmus gespeichert.');render();}
 async function loadTextAsset(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Datei konnte nicht geladen werden: '+url);return r.text();}
-async function loadStarterList(){return JSON.parse(await loadTextAsset('./data/b1-b2-starter.json'));}
-async function addStarterVocabulary(automatic=false){
+async function loadStarterList(filename){return JSON.parse(await loadTextAsset(`./data/${filename}`));}
+async function addStarterVocabulary(){
  try{
-  const list=await loadStarterList();
-  if(automatic&&(data.entries.length>0||localStorage.getItem(KEY)))return;
-  const analysis=importAnalysis(data,list);
-  if(!automatic&&!confirm(`B1–B2 Starterwortschatz: ${analysis.newCount} neue Wörter, ${analysis.duplicateCount} bereits vorhanden. Ohne Überschreiben hinzufügen?`))return;
-  const result=mergeVocabulary(data,list,'skip');persist();render();
-  toast(`${result.added} Starterwörter hinzugefügt${automatic?' – willkommen bei Wortnebel!':''}.`);
- }catch(ex){console.error(ex);if(!automatic)alert('Starterwortschatz nicht geladen: '+ex.message);else toast('Starterwortschatz konnte nicht geladen werden. Bitte später versuchen.');}
+  const lists=[];
+  for(const filename of STARTER_LISTS)lists.push(await loadStarterList(filename));
+  let added=0;
+  for(const list of lists)added+=mergeVocabulary(data,list,'skip').added;
+  persist();localStorage.setItem(STARTER_LISTS_KEY,'1');render();
+  if(added)toast(`${added} Starterwörter hinzugefügt.`);
+ }catch(ex){console.error(ex);toast('Starterwortschätze konnten nicht vollständig geladen werden. Bitte später erneut versuchen.');}
 }
 async function previewVocabularyFile(file){
  try{
@@ -320,7 +322,6 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
  if(action==='import'){$('#backup-input').click();return;}
  if(action==='import-vocab'){$('#vocab-input').click();return;}
  if(action==='confirm-vocab-import'){finishVocabularyImport(button.dataset.mode);return;}
- if(action==='add-starter'){addStarterVocabulary(false);return;}
  if(action==='copy-ai-prompt'){loadTextAsset('./data/ai-vocabulary-prompt.txt').then(t=>navigator.clipboard?.writeText?navigator.clipboard.writeText(t).then(()=>toast('KI-Prompt kopiert.')).catch(()=>prompt('Bitte kopieren:',t)):prompt('Bitte kopieren:',t)).catch(e=>alert(e.message));return;}
  if(action==='download-ai-prompt'){loadTextAsset('./data/ai-vocabulary-prompt.txt').then(t=>download('Wortnebel_AI_Vocabulary_Prompt.txt',t,'text/plain;charset=utf-8')).catch(e=>alert(e.message));return;}
  if(action==='download-vocab-schema'){loadTextAsset('./data/wortnebel-vocabulary.schema.json').then(t=>download('Wortnebel_Vocabulary_Schema.json',t)).catch(e=>alert(e.message));return;}
@@ -352,4 +353,4 @@ $('#vocab-input').addEventListener('change',event=>{if(event.target.files[0])pre
 $('#edit-dialog').addEventListener('click',event=>{if(event.target.id==='edit-dialog')closeDialog();});
 document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
  if(session.mode!=='practice'&&session.revealed&&['1','2','3','4'].includes(event.key)){event.preventDefault();grade(['again','hard','good','easy'][Number(event.key)-1]);}}});
-render();if(!localStorage.getItem(KEY))addStarterVocabulary(true);if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('SW',e));
+render();if(localStorage.getItem(STARTER_LISTS_KEY)!=='1')addStarterVocabulary();if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('SW',e));
