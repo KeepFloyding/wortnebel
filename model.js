@@ -38,9 +38,40 @@ export function cardIsValid(data,card,entry=data.entries.find(e=>e.id===card.ent
 }
 
 export const exerciseType=kind=>kind==='meaning-front'||kind==='meaning-reverse'?'meaning':kind;
-export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:5,newDailyByType:{meaning:5,article:5,prep:5,plural:5},maxInterval:365,resetHour:4,lookupConsent:false});
+export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:10,newDailyByType:{meaning:5,article:5,prep:5,plural:5},maxInterval:365,resetHour:4,lookupConsent:false,learningPlan:{collections:{}}});
 export const newData=()=>({version:6,entries:[],cards:[],collections:[],reviewLog:[],settings:defaultSettings(),migrationReport:[],createdAt:Date.now()});
 export const getDayKey=(time=Date.now(),resetHour=4)=>{const d=new Date(time);d.setHours(d.getHours()-resetHour);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+
+export const SUPPORTED_LEARNING_TYPES=['meaning','article','plural','prep'];
+export function supportedTypesForCollection(data,collectionId){
+ const entries=data.entries.filter(e=>e.collectionIds?.includes(collectionId));
+ const types=[];
+ if(entries.some(e=>e.meaning?.trim()))types.push('meaning');
+ if(entries.some(e=>e.lang==='de'&&e.pos==='noun'&&['der','die','das'].includes(e.article)))types.push('article');
+ if(entries.some(e=>confirmedPluralForms(e).length))types.push('plural');
+ if(entries.some(e=>e.lang==='de'&&e.pos==='verb'&&(e.relations||[]).some(r=>eligiblePrepRelation(e,r))))types.push('prep');
+ return types;
+}
+export function ensureLearningPlan(data){
+ if(!data.settings||typeof data.settings!=='object')data.settings=defaultSettings();
+ if(!data.settings.learningPlan||typeof data.settings.learningPlan!=='object')data.settings.learningPlan={collections:{}};
+ if(!data.settings.learningPlan.collections||typeof data.settings.learningPlan.collections!=='object')data.settings.learningPlan.collections={};
+ const plan=data.settings.learningPlan.collections;
+ const enabledIds=data.collections.map(c=>c.id);
+ for(const id of Object.keys(plan))if(!enabledIds.includes(id))delete plan[id];
+ const enabledCount=Math.max(1,enabledIds.length);
+ for(const collection of data.collections){
+  const supported=supportedTypesForCollection(data,collection.id);
+  const existing=plan[collection.id];
+  if(!existing){
+   plan[collection.id]={enabled:true,types:supported,weight:Math.round(100/enabledCount)};
+  }else{
+   plan[collection.id]={...existing,enabled:existing.enabled!==false,types:Array.isArray(existing.types)?existing.types.filter(t=>supported.includes(t)):supported,weight:clamp(existing.weight??Math.round(100/enabledCount),0,100)};
+   if(plan[collection.id].enabled&&!plan[collection.id].types.length)plan[collection.id].types=supported;
+  }
+ }
+ return data.settings.learningPlan;
+}
 export const normalizeLemma = text=> clean(text).replace(/^(der|die|das)\s+/i,'').replace(/,\s*[-–].*$/,'').replace(/\s*\((?:kein|ohne) Plural\)\s*$/i,'').replace(/\s+/g,' ').trim();
 export const articleFrom = text=> /^\s*(der|die|das)\b/i.exec(text||'')?.[1]?.toLowerCase()||'';
 const wordKey=(lemma,lang='de')=>`${lang}:${normalizeLemma(lemma).toLocaleLowerCase('de-DE')}`;
@@ -158,6 +189,7 @@ export function migrateLegacy(raw,at=Date.now()){
  const done=new Set();for(const m of matches){const key=cardKey(m.entry.id,m.kind,m.relationId);if(done.has(key)){data.migrationReport.push(`Mehrere alte Karten für ${m.entry.lemma} (${m.kind})`);continue;}done.add(key);
   const card=data.cards.find(c=>cardKey(c.entryId,c.kind,c.relationId)===key);if(card)scheduleMatch(card,m.legacy);
  }
+  ensureLearningPlan(data);
  data.migrationReport.unshift(`${data.entries.length} Wörter und ${data.cards.length} Übungen importiert. Originale globale Bewertungsprotokolle bleiben erhalten; individuelle Verlaufsdaten waren im V2-Backup nicht vorhanden.`);
  return data;
 }
@@ -173,16 +205,24 @@ export function reconcileUnreviewedIntroductions(data){
 }
 export function readData(raw){
  if(!raw||typeof raw!=='object')throw Error('Ungültige Sicherung.');
+ if(raw.format==='wortnebel-full-backup'){
+  if(raw.application!=='wortnebel'||raw.schemaVersion!==1)throw Error('Nicht unterstützte Vollsicherung.');
+ }
  if(raw.version!==4&&raw.version!==5&&raw.version!==6)return migrateLegacy(raw);
  if(!Array.isArray(raw.entries)||!Array.isArray(raw.cards)||!Array.isArray(raw.collections))throw Error('Ungültiges V4/V4.1-Dateiformat.');
  if(raw.entries.length>100000||raw.cards.length>400000)throw Error('Datei ist zu groß.');
  const defaults=defaultSettings();
  const settings={...defaults,...(raw.settings||{})};
- // V4.1's single newDaily value becomes four independent allowances exactly once.
- if(!raw.settings?.newDailyByType || typeof raw.settings.newDailyByType!=='object'){
-  const initial=clamp(raw.settings?.newDaily??5,0,30);
-  settings.newDailyByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,initial]));
- }else settings.newDailyByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,clamp(raw.settings.newDailyByType[type]??5,0,30)]));
+ // Older backups have only per-type limits or a legacy global value. The new limit is global and defaults to 10.
+ if(raw.settings?.newDaily===10) settings.newDaily=10;
+ else if(Number.isFinite(Number(raw.settings?.newDaily))&&raw.settings.newDaily!==5&&raw.settings?.learningPlan) settings.newDaily=clamp(raw.settings.newDaily,0,300);
+ else settings.newDaily=10;
+ settings.newDailyByType=raw.settings?.newDailyByType&&typeof raw.settings.newDailyByType==='object'
+  ?Object.fromEntries(EXERCISE_TYPES.map(type=>[type,clamp(raw.settings.newDailyByType[type]??5,0,30)]))
+  :Object.fromEntries(EXERCISE_TYPES.map(type=>[type,5]));
+ settings.learningPlan=raw.settings?.learningPlan&&typeof raw.settings.learningPlan==='object'
+  ?structuredClone(raw.settings.learningPlan)
+  :{collections:{}};
  const data={...newData(),...raw,settings};
  data.entries=data.entries.filter(e=>e&&typeof e.id==='string'&&typeof e.lemma==='string').map(e=>{
   const originalPlural=Array.isArray(e.pluralForms)&&e.pluralForms.length?e.pluralForms:e.plural;
@@ -198,7 +238,7 @@ export function readData(raw){
  data.reviewLog=Array.isArray(data.reviewLog)?data.reviewLog:[];
  // Restore old reverse cards as archived historical evidence, not live exercises.
  for(const c of data.cards)if(c.kind==='meaning-reverse')c.archived=true;
- syncCards(data);reconcileUnreviewedIntroductions(data);return data;
+ syncCards(data);ensureLearningPlan(data);reconcileUnreviewedIntroductions(data);return data;
 }
 export function updateEntry(data,id,changes){
  const e=data.entries.find(e=>e.id===id);if(!e)throw Error('Wort nicht gefunden.');
@@ -207,7 +247,7 @@ export function updateEntry(data,id,changes){
  Object.assign(e,changes,{lemma,updatedAt:Date.now()});syncCards(data);return e;
 }
 export function deleteEntry(data,id){data.entries=data.entries.filter(e=>e.id!==id);data.cards=data.cards.filter(c=>c.entryId!==id);for(const col of data.collections)col.entryIds=(col.entryIds||[]).filter(x=>x!==id);}
-export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);return col;}
+export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);ensureLearningPlan(data);return col;}
 export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id===c.entryId);if(!e||c.suspended||c.archived||!cardIsValid(data,c,e))return false;
  if(filter.type&&filter.type!=='all'){
    const kind=filter.type==='meaning'?c.kind==='meaning-front':c.kind===filter.type;
@@ -273,25 +313,23 @@ export function dailyStats(data,at=Date.now(),filter={}) {
  const liveCards=new Map(data.cards.filter(c=>!c.archived&&cardIsValid(data,c)).map(c=>[c.id,c]));
  const logs=data.reviewLog.filter(l=>l.cardId&&liveCards.has(l.cardId)&&getDayKey(l.at,hour)===day);
  const graded=new Set(logs.map(l=>l.cardId));
- const reviewedEntries=new Set(logs.map(l=>l.entryId).filter(Boolean));
  const introduced=new Set(data.cards.filter(c=>liveCards.has(c.id)&&c.introducedAt&&getDayKey(c.introducedAt,hour)===day).map(c=>c.id));
  // Retain older V4.1 introduction markers when present.
  for(const c of data.cards)if(liveCards.has(c.id)&&!introduced.has(c.id)&&c.lastIntroducedAt&&getDayKey(c.lastIntroducedAt,hour)===day)introduced.add(c.id);
- const introducedByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,0]));
- for(const c of data.cards)if(introduced.has(c.id)&&introducedByType[exerciseType(c.kind)]!==undefined)introducedByType[exerciseType(c.kind)]++;
- const limits=data.settings.newDailyByType||Object.fromEntries(EXERCISE_TYPES.map(t=>[t,data.settings.newDaily??5]));
- const newRemainingByType=Object.fromEntries(EXERCISE_TYPES.map(t=>[t,Math.max(0,Math.min(30,+limits[t]||0)-introducedByType[t])]));
+ for(const log of logs){
+  const card=liveCards.get(log.cardId);
+  if(card&&!introduced.has(card.id)&&log.grade!=='again'&&(log.prior?.reps===0||(!log.prior&&card.introducedAt&&getDayKey(card.introducedAt,hour)===day)))introduced.add(card.id);
+ }
  const eligible=data.cards.filter(c=>matchingCard(data,c,filter));
  const allDue=eligible.filter(c=>c.schedule?.reps>0&&c.schedule.dueAt<=at);
- const due=allDue.filter(c=>{
-   // Same-card retries may return after the ten-minute learning step.
-   if(c.schedule.state==='relearning'&&c.schedule.dueAt<=at)return true;
-   return !graded.has(c.id)&&!reviewedEntries.has(c.entryId);
- });
+ const due=allDue.filter(c=>!graded.has(c.id));
  const fresh=eligible.filter(c=>c.schedule?.reps===0&&c.schedule.dueAt<=at&&!graded.has(c.id));
  const reviewRemaining=Math.max(0,(data.settings.maxDaily??30)-graded.size);
- return {day,graded,introduced,introducedByType,newRemainingByType,reviewedEntries,due,fresh,totalDue:allDue.length,
-  reviewRemaining,newRemaining:Object.values(newRemainingByType).reduce((a,b)=>a+b,0),reviewedToday:graded.size};
+ const newRemaining=Math.max(0,(data.settings.newDaily??10)-introduced.size);
+ const introducedByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,0]));
+ for(const c of data.cards)if(introduced.has(c.id)&&introducedByType[exerciseType(c.kind)]!==undefined)introducedByType[exerciseType(c.kind)]++;
+ const newRemainingByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,Math.max(0,(data.settings.newDaily??10)-introduced.size)]));
+ return {day,graded,introduced,introducedByType,newRemainingByType,due,fresh,totalDue:allDue.length,reviewRemaining,newRemaining,reviewedToday:graded.size};
 }
 export function shuffle(arr,rng=Math.random){const copy=[...arr];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 /** Separate sibling-new cards as far as the eligible queue permits while preserving priority for due reviews. */
@@ -309,46 +347,101 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
  const s=dailyStats(data,at,filter),due=[],newCards=[];
  const mode=options.mode||'daily',batchSize=Math.max(1,Math.floor(options.batchSize||5));
  let capacity=mode==='daily'?s.reviewRemaining:batchSize;
- const dueChosenEntries=new Set(s.reviewedEntries);
- const retry=mode==='additional-new'?[]:s.due.filter(c=>c.schedule.state==='relearning'&&s.graded.has(c.id));
- for(const c of shuffle(retry,rng)){
-  if(mode!=='daily'&&due.length>=batchSize)break;
-  due.push(c);
- } // no extra unique-card allowance for same-card relearning retries
- if(mode!=='daily')capacity=Math.max(0,batchSize-due.length);
- for(const c of shuffle(mode==='additional-new'?[]:s.due.filter(c=>!retry.includes(c)),rng)){
-  if(capacity<=0)break;
-  if(dueChosenEntries.has(c.entryId))continue;
-  due.push(c);dueChosenEntries.add(c.entryId);capacity--;
+ for(const c of spaceSiblings(shuffle(mode==='additional-new'?[]:s.due,rng),rng)){
+  if(mode==='daily'&&capacity<=0)break;
+  if(mode==='additional-reviews'&&due.length>=batchSize)break;
+  due.push(c);if(mode==='daily')capacity--;
  }
- // Existing in-progress new cards have first priority; a session restart must not lose them.
- const newCandidates=shuffle(mode==='additional-reviews'?[]:s.fresh,rng);
- const chosen=new Set();
- const select=(type,preferred)=>{
-  let remaining=mode==='additional-new'?Infinity:s.newRemainingByType[type];
-  const candidates=newCandidates.filter(c=>exerciseType(c.kind)===type&&!chosen.has(c.id));
-  candidates.sort((a,b)=>{
-   const aIntroduced=s.introduced.has(a.id)?0:1,bIntroduced=s.introduced.has(b.id)?0:1;
-   if(aIntroduced!==bIntroduced)return aIntroduced-bIntroduced;
-   const ap=preferred.has(a.entryId)?0:1,bp=preferred.has(b.entryId)?0:1;return ap-bp;
-  });
-  for(const c of candidates){
-   if(capacity<=0)break;
-   if(mode==='additional-new'&&s.introduced.has(c.id))continue;
-   if(!s.introduced.has(c.id)&&remaining<=0)continue;
-   if(s.introduced.has(c.id)&&s.graded.has(c.id))continue;
-   newCards.push(c);chosen.add(c.id);capacity--;
-   if(!s.introduced.has(c.id))remaining--;
+ if(mode==='additional-reviews')capacity=0;
+ if(mode==='additional-new')capacity=batchSize;
+
+ const explicitType=filter.type&&filter.type!=='all'?filter.type:null;
+ ensureLearningPlan(data);
+ const plan=data.settings.learningPlan.collections;
+ const today=getDayKey(at,data.settings.resetHour);
+ const introducedTodayByEntry=new Map();
+ for(const card of data.cards){
+  if(card.introducedAt&&getDayKey(card.introducedAt,data.settings.resetHour)===today){
+   introducedTodayByEntry.set(card.entryId,true);
   }
- };
- const wordsSelected=new Set(due.map(c=>c.entryId));
- select('meaning',wordsSelected);
- for(const c of newCards)wordsSelected.add(c.entryId);
- for(const type of ['article','plural','prep']){
-  select(type,wordsSelected);
-  for(const c of newCards)wordsSelected.add(c.entryId);
  }
- // No new card can exceed the global unique-card limit even if each type has spare capacity.
+
+ function successfulBeforeToday(kind,entryId){
+  for(const log of data.reviewLog){
+   if(log.entryId!==entryId||log.grade==='again')continue;
+   const logCard=data.cards.find(c=>c.id===log.cardId);
+   if(logCard&&logCard.kind!==kind)continue;
+   if(getDayKey(log.at,data.settings.resetHour)!==today)return true;
+  }
+  const card=data.cards.find(c=>c.entryId===entryId&&c.kind===kind);
+  return Boolean(card&&Number(card.schedule?.reps)>0&&(!card.introducedAt||getDayKey(card.introducedAt,data.settings.resetHour)!==today));
+ }
+ function eligibleNewCard(card){
+  const type=exerciseType(card.kind);
+  if(explicitType&&type!==explicitType)return false;
+  if(explicitType)return true;
+  const entry=data.entries.find(e=>e.id===card.entryId);
+  if(!entry)return false;
+  if(mode==='daily'&&introducedTodayByEntry.has(entry.id))return false;
+  if(type==='meaning')return true;
+  const progressionOverride=collectionIds.some(id=>{
+   const cfg=plan[id];
+   return entry.collectionIds?.includes(id)&&cfg?.enabled!==false&&Array.isArray(cfg?.types)&&cfg.types.includes(type)&&!cfg.types.includes('meaning');
+  });
+   if(progressionOverride){
+    if(type==='plural'){
+     const articleEnabled=collectionIds.some(id=>entry.collectionIds?.includes(id)&&plan[id]?.types?.includes('article'));
+     if(articleEnabled)return successfulBeforeToday('article',entry.id);
+    }
+    return true;
+   }
+  if(type==='article')return successfulBeforeToday('meaning-front',entry.id);
+  if(type==='plural'){
+   const articleEnabled=collectionIds.some(id=>entry.collectionIds?.includes(id)&&plan[id]?.types?.includes('article'));
+   return successfulBeforeToday('meaning-front',entry.id)&&( !articleEnabled || successfulBeforeToday('article',entry.id));
+  }
+  if(type==='prep')return successfulBeforeToday('meaning-front',entry.id);
+  return true;
+ }
+
+  const collectionIds=filter.collection&&filter.collection!=='all'?[filter.collection]:data.collections.map(c=>c.id);
+ const candidates=s.fresh.filter(eligibleNewCard);
+ const pools=new Map();
+ for(const card of candidates){
+  const entry=data.entries.find(e=>e.id===card.entryId);
+  if(!entry)continue;
+  const type=exerciseType(card.kind);
+  let memberships=collectionIds.filter(id=>entry.collectionIds?.includes(id));
+  memberships=memberships.filter(id=>{
+   const cfg=plan[id];
+   if(explicitType)return true;
+   return cfg?.enabled!==false&&(!cfg?.types||cfg.types.includes(type));
+  });
+  if(!memberships.length)continue;
+  memberships.sort((a,b)=>{
+   const wa=plan[a]?.weight??0,wb=plan[b]?.weight??0;
+   if(wb!==wa)return wb-wa;
+   return data.collections.findIndex(c=>c.id===a)-data.collections.findIndex(c=>c.id===b);
+  });
+  const id=memberships[0];
+  if(!pools.has(id))pools.set(id,[]);
+  pools.get(id).push(card);
+ }
+ const chosenIds=new Set();
+ let remainingNew=mode==='daily'?s.newRemaining:Infinity;
+ while(remainingNew>0&&capacity>0){
+  const weighted=[...pools.keys()].map(id=>({id,weight:plan[id]?.weight??0}))
+   .filter(x=>x.weight>0&&pools.get(x.id)?.some(c=>!chosenIds.has(c.id)));
+  if(!weighted.length)break;
+  const total=weighted.reduce((sum,x)=>sum+x.weight,0);
+  let roll=total*rng();
+  let selected=weighted[weighted.length-1];
+  for(const item of weighted){roll-=item.weight;if(roll<0){selected=item;break;}}
+  const available=shuffle(pools.get(selected.id).filter(c=>!chosenIds.has(c.id)),rng);
+  if(!available.length){pools.delete(selected.id);continue;}
+  const card=available[0];
+  chosenIds.add(card.id);newCards.push(card);remainingNew--;capacity--;
+ }
  const orderedDue=spaceSiblings(due,rng),orderedNew=spaceSiblings(newCards,rng);
  if(orderedDue.length&&orderedNew.length>1&&orderedDue.at(-1).entryId===orderedNew[0].entryId){
   const alternative=orderedNew.findIndex(c=>c.entryId!==orderedDue.at(-1).entryId);

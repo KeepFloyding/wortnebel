@@ -1,12 +1,15 @@
-import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,getVocabularyRows,formatReviewDate} from './model.js';
+import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
 import {lookupVocabulary} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
+import {createFullBackup,formatBackupDate,localBackupFilename,previewFullBackup,validateFullBackup} from './backup.js';
+import {APP_VERSION} from './version.js';
 const $=q=>document.querySelector(q);
 const H=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const now=()=>Date.now();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`r${now()}${Math.random()}`;
-let pendingVocabulary=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+let waitingWorker=null,updateCheckTimeout=null,updatePromptVisible=false;
 const STARTER_LISTS=['b1-b2-starter.json','a1-starter.json'];
 const STARTER_LISTS_KEY='wortnebel-starter-lists-v1';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){alert('Lokales Speichern nicht möglich. Bitte eine JSON-Sicherung exportieren. '+e.message);}}
@@ -17,7 +20,31 @@ function load(){try{
  return newData();}
 data=load();
 function toast(message){clearTimeout(toastTimeout);const el=$('#toast');el.textContent=message;el.classList.add('show');toastTimeout=setTimeout(()=>el.classList.remove('show'),4000);}
-function route(next){view=next;session=null;render();window.scrollTo({top:0,behavior:'instant'});}
+function isActiveLearningSession(){return view==='study'&&session?.mode==='learn';}
+function updateAnnouncementKey(version){return `wortnebel-release-acknowledged-${version}`;}
+async function loadReleaseNotes(){
+ const response=await fetch('./release-notes.json',{cache:'no-store'});
+ if(!response.ok)throw Error('Versionshinweise konnten nicht geladen werden.');
+ return response.json();
+}
+function openReleaseNotes(release=null){
+ loadReleaseNotes().then(payload=>{
+  const releaseToShow=release||payload.releases.find(item=>item.version===APP_VERSION)||payload.releases[0];
+  if(!releaseToShow)return;
+  const changes=releaseToShow.changes.map(change=>`<li>${H(change)}</li>`).join('');
+  openDialog(`<div class="modal-header"><h2 class="h2">${H(releaseToShow.title)}</h2><button class="icon-btn" data-action="close-release-notes" aria-label="Schließen">✕</button></div><div class="modal-content"><p class="help">${H(releaseToShow.summary)}</p><ul class="release-list">${changes}</ul><div class="modal-footer"><button class="btn primary" data-action="acknowledge-release">${release?'Verstanden':'Verstanden'}</button></div></div>`);
+ }).catch(ex=>alert(ex.message));
+}
+function acknowledgeRelease(){
+ localStorage.setItem(updateAnnouncementKey(APP_VERSION),'1');
+ closeDialog();
+}
+function showUpdateNotification(){
+ if(updatePromptVisible||isActiveLearningSession())return;
+ updatePromptVisible=true;
+ openDialog(`<div class="modal-header"><h2 class="h2">Neue Version verfügbar</h2></div><div class="modal-content"><p class="help">Eine neue Version von Wortnebel ist bereit. Deine Wörter und dein Lernfortschritt bleiben erhalten.</p><div class="modal-footer"><button class="btn" data-action="defer-update">Später</button><button class="btn primary" data-action="activate-update">Jetzt aktualisieren</button></div></div>`);
+}
+function route(next){view=next;session=null;render();window.scrollTo({top:0,behavior:'instant'});if(waitingWorker&&!isActiveLearningSession())showUpdateNotification();}
 const nav=[['home','⌂','Start'],['words','◈','Wörter'],['collections','▦','Sammlungen'],['settings','⚙','Einstellungen']];
 function navHtml(){return nav.map(([id,ico,label])=>`<button class="nav-item ${view===id?'active':''}" data-action="nav" data-id="${id}"><span class="nav-emoji" aria-hidden="true">${ico}</span><span>${label}</span></button>`).join('');}
 function header(kicker,title,description='',extra=''){return `<header class="topline"><div><div class="eyebrow">${kicker}</div><h1 class="h1">${title}</h1>${description?`<p class="lead">${description}</p>`:''}</div>${extra}</header>`;}
@@ -97,26 +124,42 @@ function settingInput(id,label,help,value,min,max,step=1){return `<div class="se
 function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS','Einstellungen','Weniger Wiederholungen, die mehr bringen.')+`
  <section class="card"><h2 class="h2">Tägliches Lernen</h2>
  ${settingInput('set-retention','Ziel-Erinnerungsquote (%)','90 % ist ein guter Ausgangspunkt. Höhere Werte bedeuten mehr Wiederholungen.',Math.round(s.retention*100),80,95)}
- ${settingInput('set-maxDaily','Karten pro Tag','Empfohlene Zahl unterschiedlicher Übungen, ohne kurze Wiederholungsversuche. Mit „Weiterlernen“ kannst du darüber hinaus lernen.',s.maxDaily,5,300)}
- <h3 class="subheading">Neue Übungen pro Tag – unabhängig je Übungstyp</h3>
- ${settingInput('set-new-meaning','Bedeutungen','Neue Wortbedeutungen pro Tag.',s.newDailyByType.meaning,0,30)}
- ${settingInput('set-new-article','Artikel','Neue Artikelübungen pro Tag.',s.newDailyByType.article,0,30)}
- ${settingInput('set-new-prep','Präpositionen','Neue Verb-Präpositionen pro Tag.',s.newDailyByType.prep,0,30)}
- ${settingInput('set-new-plural','Pluralformen','Neue Pluralformen pro Tag.',s.newDailyByType.plural,0,30)}
- <p class="help">Die Einstellungen empfehlen bis zu 20 neue Übungen pro Tag. Mit „Weiterlernen“ kannst du weitere fällige oder neue Übungen lernen.</p>
+ ${settingInput('set-maxDaily','Tagesziel','Wie viele Übungen möchtest du pro Tag machen?',s.maxDaily,5,300)}
+ ${settingInput('set-newDaily','Neue Übungen pro Tag','Wie viele neue Übungen möchtest du täglich beginnen?',s.newDaily??10,0,300)}
  ${settingInput('set-maxInterval','Größter Abstand (Tage)','Die maximale Zeit bis zur nächsten Wiederholung.',s.maxInterval,30,36500)}
  ${settingInput('set-resetHour','Tageswechsel (Uhrzeit)','Standard: 04:00 Uhr in deiner lokalen Zeitzone.',s.resetHour,0,23)}
  <button class="btn primary" data-action="save-settings" style="margin-top:22px">Einstellungen speichern</button>
  </section>
+ <div class="section-heading"><h2 class="section-title">Lernplan</h2></div>
+ <section class="card"><p class="help">Wähle deine Sammlungen, Übungstypen und deren Gewichtung. Die angezeigten Prozentwerte sind ungefähr und gelten nur für neue Übungen. Fällige Wiederholungen haben immer Vorrang.</p>
+ ${(()=>{
+  ensureLearningPlan(data);
+  const configs=data.settings.learningPlan.collections;
+  const weights=data.collections.filter(c=>configs[c.id]?.enabled!==false).map(c=>Math.max(0,Number(configs[c.id]?.weight)||0));
+  const total=weights.reduce((sum,x)=>sum+x,0);
+  return data.collections.map(c=>{
+   const cfg=configs[c.id]||{enabled:true,types:[],weight:100};
+   const supported=supportedTypesForCollection(data,c.id);
+   const labels={meaning:'Bedeutungen',article:'Artikel',plural:'Pluralformen',prep:'Präpositionen'};
+   const percentage=total>0&&cfg.enabled!==false?Math.round((Math.max(0,Number(cfg.weight)||0)/total)*100):0;
+   return `<div class="learning-plan-row"><div class="learning-plan-heading"><label class="checkline"><input type="checkbox" class="learning-plan-enabled" data-collection="${H(c.id)}" ${cfg.enabled!==false?'checked':''}> <strong>${H(c.name)}</strong></label><span class="tag learning-plan-percent" data-percent-for="${H(c.id)}">${percentage} %</span></div>
+    <div class="learning-plan-types">${supported.map(type=>`<label class="checkline"><input type="checkbox" class="learning-plan-type" data-collection="${H(c.id)}" value="${type}" ${cfg.types?.includes(type)?'checked':''}> ${labels[type]}</label>`).join('')||'<span class="help">Keine unterstützten Übungstypen.</span>'}</div>
+    <div class="field learning-plan-weight"><label for="learn-weight-${H(c.id)}">Gewichtung</label><input class="input" id="learn-weight-${H(c.id)}" type="number" min="0" max="100" value="${H(cfg.weight)}"></div></div>`;
+  }).join('')||'<div class="notice">Noch keine Sammlungen vorhanden. Neue Sammlungen werden automatisch in den Lernplan aufgenommen.</div>';
+ })()}
+ </section>
+ <div class="section-heading"><h2 class="section-title">Version & Updates</h2></div>
+ <section class="card"><div class="row between"><div><strong>Version ${APP_VERSION}</strong><p class="help">Wortnebel sucht automatisch nach Updates. Deine lokalen Daten bleiben erhalten.</p></div><button class="btn" data-action="open-release-notes">Was ist neu?</button></div></section>
  <div class="section-heading"><h2 class="section-title">Wörterbuch</h2></div>
  <section class="card"><label class="checkline"><input type="checkbox" id="set-consent" ${s.lookupConsent?'checked':''}> Online-Suche bei Wiktionary und MyMemory erlauben</label><p class="help">Nur bei Zustimmung werden Wörter an externe Dienste übertragen. Gespeicherte Wörter sind offline lernbar. Verb-Präpositionen müssen weiterhin überprüft werden.</p></section>
- <div class="section-heading"><h2 class="section-title">Sicherung & Daten</h2></div>
+ <div class="section-heading"><h2 class="section-title">Deine Daten gehören dir.</h2></div>
  <section class="card"><h3>Wortliste hinzufügen</h3><p class="help">Die Starterwortschätze A1 und B1–B2 werden automatisch hinzugefügt. Eigene Wortlisten kannst du ergänzen, ohne Wörter oder Lernfortschritte zu verlieren. Vor dem Einfügen siehst du eine Vorschau.</p>
  <div class="row wrap"><button class="btn primary" data-action="import-vocab">Wortliste importieren</button></div>
  <div class="divider"></div><h3>KI-Prompt für Wortlisten erstellen</h3><p class="help">Mit einem externen KI-Assistenten Wortlisten im richtigen Format erstellen.</p>
  <div class="row wrap"><button class="btn" data-action="copy-ai-prompt">Prompt kopieren</button><button class="btn" data-action="download-ai-prompt">Prompt herunterladen</button><button class="btn sm" data-action="download-vocab-schema">JSON-Schema</button></div>
- <div class="divider"></div><h3>Vollständige Sicherung</h3><div class="row wrap"><button class="btn" data-action="export">Sicherung exportieren</button><button class="btn" data-action="import">Sicherung wiederherstellen</button></div>
- <p class="help">Achtung: Nur eine vollständige Wiederherstellung ersetzt deine lokalen Daten. Zum Hinzufügen weiterer Wörter bitte <strong>Wortliste importieren</strong> verwenden.</p></section>
+ <div class="divider"></div><h3>Datensicherung</h3><p class="help">Wortnebel speichert deine Wörter und deinen Lernfortschritt lokal auf diesem Gerät. Du kannst jederzeit eine Sicherung erstellen und selbst entscheiden, wo du sie speicherst.</p>
+ <div class="backup-actions"><div><strong>Backup erstellen</strong><p class="help">Speichere deine Wörter, Sammlungen und deinen Lernfortschritt als JSON-Datei.</p><button class="btn" data-action="export">Backup erstellen</button></div><div><strong>Backup wiederherstellen</strong><p class="help">Lade eine zuvor gespeicherte Sicherung, um deinen Lernstand wiederherzustellen.</p><button class="btn" data-action="import">Backup wiederherstellen</button></div></div>
+ <p class="help">Wortnebel synchronisiert deine Daten nicht automatisch zwischen Geräten.</p><p class="help">Wenn du mehrere Geräte verwendest, achte darauf, immer die aktuellste Sicherung zu verwenden. Das Wiederherstellen ersetzt den aktuellen Lernstand.</p></section>
  <div class="section-heading"><h2 class="section-title">Über Wortnebel &amp; Unterstützung</h2></div>
  <section class="card support-settings" aria-label="Wortnebel unterstützen">
   <div class="support-heading"><span aria-hidden="true">☕</span><h3>Wortnebel unterstützen</h3></div>
@@ -229,9 +272,28 @@ function nextPractice(){if(!session||session.mode!=='practice')return;
  session.revealed=false;render();
 }
 function download(name,text,mime='application/json'){const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);}
-function exportBackup(){download('Wortnebel_Sicherung_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(data,null,2));toast('Sicherung heruntergeladen.');}
+async function exportBackup(){
+ const now=new Date();
+ const backup=createFullBackup(data,APP_VERSION,now);
+ const text=JSON.stringify(backup,null,2);
+ const filename=localBackupFilename(now);
+ const blob=new Blob([text],{type:'application/json;charset=utf-8'});
+ if(window.showSaveFilePicker){
+  try{
+   const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'Wortnebel-Sicherung',accept:{'application/json':['.json']}}]});
+   const writable=await handle.createWritable();await writable.write(blob);await writable.close();toast('Sicherung gespeichert.');
+   return;
+  }catch(ex){if(ex?.name==='AbortError')return;}
+ }
+ const file=new File([blob],filename,{type:'application/json'});
+ if(navigator.share&&navigator.canShare?.({files:[file]})){
+  try{await navigator.share({files:[file],title:'Wortnebel-Sicherung'});toast('Sicherung geteilt.');return;}
+  catch(ex){if(ex?.name==='AbortError')return;}
+ }
+ download(filename,text);toast('Sicherung heruntergeladen.');
+}
 function openDialog(body){$('#dialog-body').innerHTML=body;$('#edit-dialog').showModal();}
-function closeDialog(){clearTimeout(lookupTimer);lookupCounter++;$('#edit-dialog').close();editing=null;}
+function closeDialog(){clearTimeout(lookupTimer);lookupCounter++;pendingFullBackup=null;$('#edit-dialog').close();editing=null;}
 function field(name,label,value='',opts={}){const id='edit-'+name;const type=opts.type||'text';return `<div class="field"><label for="${id}">${label}</label>${opts.multiline?`<textarea class="textarea" id="${id}" ${opts.rows?`rows="${opts.rows}"`:''} placeholder="${H(opts.placeholder||'')}">${H(value)}</textarea>`:`<input class="input" id="${id}" type="${type}" value="${H(value)}" placeholder="${H(opts.placeholder||'')}" ${opts.required?'required':''}>`}</div>`;}
 function entryDialog(id=null){const e=id?data.entries.find(x=>x.id===id):null;editing=e?.id||'new';
  const relations=(e?.relations||[]).map(r=>`${r.preposition} + ${r.case==='Dativ'?'Dat.':'Akk.'} | ${r.context||''} | ${r.example||''}`).join('\n');
@@ -289,14 +351,61 @@ function saveCollection(){const name=$('#edit-col-name').value.trim();if(!name){
  try{if(editing==='new-collection')addCollection(data,name);else{const c=data.collections.find(c=>c.id===editing);if(!c)throw Error('Sammlung fehlt.');c.name=name;}
  persist();closeDialog();render();toast('Sammlung gespeichert.');}catch(ex){alert(ex.message);}}
 function suspendCard(id){const c=data.cards.find(x=>x.id===id);if(!c)return;c.suspended=!c.suspended;persist();if(session&&c.suspended){session.index++;session.revealed=false;}render();toast(c.suspended?'Karte ausgesetzt.':'Karte aktiviert.');}
-async function restoreBackup(file){try{const parsed=readData(JSON.parse(await file.text()));
- if(!confirm(`Die lokale Sammlung durch ${parsed.entries.length} Wörter ersetzen? Bitte sichere vorher deine aktuellen Daten.`))return;
- try{localStorage.setItem('wordnest-v4-rollback',JSON.stringify(data));}catch(e){console.warn('Backup could not be cached',e);}
- data=parsed;persist();filter={type:'all',collection:'all',hardOnly:false};closeAnyDialog();route('home');toast(`${data.entries.length} Wörter und ${data.cards.length} Übungen importiert.`);
- }catch(ex){alert('Die Sicherung konnte nicht importiert werden: '+ex.message);}finally{$('#backup-input').value='';}}
+async function restoreBackup(file){
+ try{
+  const raw=JSON.parse(await file.text());
+  validateFullBackup(raw);
+  const preview=previewFullBackup(raw);
+  if(preview.legacy){
+   const migrated=readData(structuredClone(raw));
+   preview.entries=migrated.entries.length;
+   preview.collections=migrated.collections.length;
+   preview.cards=migrated.cards.length;
+   preview.reviewLog=migrated.reviewLog.length;
+  }
+  const parsed=readData(structuredClone(raw));
+  pendingFullBackup=parsed;
+  const created=formatBackupDate(preview.createdAt);
+  openDialog(`<div class="modal-header"><h2 class="h2">Backup wiederherstellen</h2><button class="icon-btn" data-action="cancel-full-restore" aria-label="Schließen">✕</button></div>
+   <div class="modal-content"><p><strong>Datei:</strong> <code>${H(file.name)}</code></p><ul class="backup-preview"><li>Erstellt am: ${H(created)}</li><li>Wörter: ${preview.entries}</li><li>Sammlungen: ${preview.collections}</li><li>Übungskarten: ${preview.cards}</li><li>Wiederholungen: ${preview.reviewLog}</li></ul><div class="notice alert">Achtung: Beim Wiederherstellen werden deine aktuellen Lerndaten durch die Daten aus dieser Sicherung ersetzt.</div><div class="modal-footer backup-footer"><button class="btn" data-action="cancel-full-restore">Abbrechen</button><button class="btn" data-action="save-before-restore">Aktuelle Daten zuerst sichern</button><button class="btn primary" data-action="confirm-full-restore">Backup wiederherstellen</button></div></div>`);
+ }catch(ex){pendingFullBackup=null;alert('Die Sicherung konnte nicht importiert werden: '+ex.message);}finally{$('#backup-input').value='';}
+}
+function confirmFullRestore(){
+ if(!pendingFullBackup)return;
+ try{
+  const serialized=JSON.stringify(pendingFullBackup);
+  localStorage.setItem(KEY,serialized);
+  data=pendingFullBackup;
+  pendingFullBackup=null;
+  filter={type:'all',collection:'all',hardOnly:false};
+  closeDialog();
+  route('home');
+  toast(`${data.entries.length} Wörter und ${data.cards.length} Übungen wiederhergestellt.`);
+ }catch(ex){pendingFullBackup=null;alert('Die Sicherung konnte nicht wiederhergestellt werden: '+ex.message);}
+}
 function closeAnyDialog(){if($('#edit-dialog').open)closeDialog();}
+function updateLearningPlanPercentages(){
+ const enabled=Array.from(document.querySelectorAll('.learning-plan-enabled')).filter(input=>input.checked);
+ const total=enabled.reduce((sum,input)=>{
+  const weight=Array.from(document.querySelectorAll('.learning-plan-weight input')).find(el=>el.id===`learn-weight-${input.dataset.collection}`);
+  return sum+Math.max(0,Number(weight?.value)||0);
+ },0);
+ for(const input of enabled){
+  const weight=Array.from(document.querySelectorAll('.learning-plan-weight input')).find(el=>el.id===`learn-weight-${input.dataset.collection}`);
+  const percent=Array.from(document.querySelectorAll('.learning-plan-percent')).find(el=>el.dataset.percentFor===input.dataset.collection);
+  if(percent)percent.textContent=`${total>0?Math.round((Math.max(0,Number(weight?.value)||0)/total)*100):0} %`;
+ }
+ for(const percent of document.querySelectorAll('.learning-plan-percent'))if(!enabled.some(input=>input.dataset.collection===percent.dataset.percentFor))percent.textContent='0 %';
+}
 function saveSettings(){const get=(id,min,max)=>Math.max(min,Math.min(max,+$('#'+id).value||0));const s=data.settings;
- s.retention=get('set-retention',80,95)/100;s.maxDaily=get('set-maxDaily',5,300);s.newDailyByType=Object.fromEntries(['meaning','article','prep','plural'].map(t=>[t,get('set-new-'+t,0,30)]));s.maxInterval=get('set-maxInterval',30,36500);s.resetHour=get('set-resetHour',0,23);
+ s.retention=get('set-retention',80,95)/100;s.maxDaily=get('set-maxDaily',5,300);s.newDaily=get('set-newDaily',0,300);s.maxInterval=get('set-maxInterval',30,36500);s.resetHour=get('set-resetHour',0,23);
+ ensureLearningPlan(data);
+ for(const collection of data.collections){
+  const enabled=Array.from(document.querySelectorAll('.learning-plan-enabled')).find(input=>input.dataset.collection===collection.id)?.checked!==false;
+  const types=Array.from(document.querySelectorAll('.learning-plan-type:checked')).filter(input=>input.dataset.collection===collection.id).map(input=>input.value);
+  if(enabled&&types.length===0){alert(`Bei „${collection.name}“ muss mindestens ein Übungstyp gewählt sein.`);return;}
+  s.learningPlan.collections[collection.id]={enabled,types,weight:get(`learn-weight-${collection.id}`,0,100)};
+ }
  persist();toast('Lernrhythmus gespeichert.');render();}
 async function loadTextAsset(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Datei konnte nicht geladen werden: '+url);return r.text();}
 async function loadStarterList(filename){return JSON.parse(await loadTextAsset(`./data/${filename}`));}
@@ -318,7 +427,7 @@ async function previewVocabularyFile(file){
  }catch(ex){alert('Wortliste kann nicht importiert werden: '+ex.message);}finally{$('#vocab-input').value='';}
 }
 function finishVocabularyImport(mode){if(!pendingVocabulary)return;
- try{const result=mergeVocabulary(data,pendingVocabulary,mode);persist();pendingVocabulary=null;closeDialog();render();toast(`${result.added} neue Wörter, ${result.merged} ergänzt, ${result.skipped} übersprungen.`);}catch(ex){alert(ex.message);}
+ try{const result=mergeVocabulary(data,pendingVocabulary,mode);ensureLearningPlan(data);persist();pendingVocabulary=null;closeDialog();render();toast(`${result.added} neue Wörter, ${result.merged} ergänzt, ${result.skipped} übersprungen.`);}catch(ex){alert(ex.message);}
 }
 function handler(event){const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
  if(action==='nav'){route(id);return;}
@@ -345,7 +454,7 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
  if(action==='edit-collection'){collectionDialog(id);return;}
  if(action==='delete-collection'){
   const c=data.collections.find(c=>c.id===id);if(c&&confirm(`Sammlung „${c.name}“ löschen? Die Wörter bleiben erhalten.`)){
-    data.collections=data.collections.filter(c=>c.id!==id);data.entries.forEach(e=>e.collectionIds=e.collectionIds.filter(x=>x!==id));persist();closeDialog();render();toast('Sammlung gelöscht.');}
+    data.collections=data.collections.filter(c=>c.id!==id);data.entries.forEach(e=>e.collectionIds=e.collectionIds.filter(x=>x!==id));ensureLearningPlan(data);persist();closeDialog();render();toast('Sammlung gelöscht.');}
   return;
  }
  if(action==='delete-entry'){
@@ -353,8 +462,23 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
     deleteEntry(data,id);persist();closeDialog();render();toast('Wort gelöscht.');}return;
  }
  if(action==='save-settings'){saveSettings();return;}
+ if(action==='open-release-notes'){openReleaseNotes();return;}
+ if(action==='close-release-notes'){closeDialog();return;}
+ if(action==='acknowledge-release'){acknowledgeRelease();return;}
+ if(action==='defer-update'){updatePromptVisible=false;closeDialog();return;}
+ if(action==='activate-update'){
+  if(isActiveLearningSession()){toast('Aktualisierung wartet, bis du die Übungsrunde beendet hast.');return;}
+  if(waitingWorker){
+   closeDialog();
+   waitingWorker.postMessage({type:'SKIP_WAITING'});
+  }
+  return;
+ }
  if(action==='export'){exportBackup();return;}
  if(action==='import'){$('#backup-input').click();return;}
+ if(action==='cancel-full-restore'){pendingFullBackup=null;closeDialog();return;}
+ if(action==='save-before-restore'){exportBackup();return;}
+ if(action==='confirm-full-restore'){confirmFullRestore();return;}
  if(action==='import-vocab'){$('#vocab-input').click();return;}
  if(action==='confirm-vocab-import'){finishVocabularyImport(button.dataset.mode);return;}
  if(action==='copy-ai-prompt'){loadTextAsset('./data/ai-vocabulary-prompt.txt').then(t=>navigator.clipboard?.writeText?navigator.clipboard.writeText(t).then(()=>toast('KI-Prompt kopiert.')).catch(()=>prompt('Bitte kopieren:',t)):prompt('Bitte kopieren:',t)).catch(e=>alert(e.message));return;}
@@ -366,6 +490,8 @@ document.addEventListener('submit',event=>{if(event.target.id==='entry-form'){ev
 document.addEventListener('change',event=>{
  if(event.target.id==='filter-type'){filter.type=event.target.value;render();}
  if(event.target.id==='filter-collection'){filter.collection=event.target.value;render();}
+ if(event.target.classList?.contains('learning-plan-enabled')||event.target.classList?.contains('learning-plan-weight'))updateLearningPlanPercentages();
+ if(event.target.id?.startsWith('learn-weight-'))updateLearningPlanPercentages();
  if(event.target.id==='filter-hard'){filter.hardOnly=event.target.checked;render();}
  if(['practice-type','practice-collection','practice-hard'].includes(event.target.id))updatePracticeAvailability();
  if(event.target.id==='word-pos'){wordType=event.target.value;$('#word-list').innerHTML=wordList();}
@@ -388,6 +514,45 @@ document.addEventListener('input',event=>{
 $('#backup-input').addEventListener('change',event=>{if(event.target.files[0])restoreBackup(event.target.files[0]);});
 $('#vocab-input').addEventListener('change',event=>{if(event.target.files[0])previewVocabularyFile(event.target.files[0]);});
 $('#edit-dialog').addEventListener('click',event=>{if(event.target.id==='edit-dialog')closeDialog();});
+$('#edit-dialog').addEventListener('cancel',()=>{pendingFullBackup=null;});
 document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
  if(session.mode!=='practice'&&session.revealed&&['1','2','3','4'].includes(event.key)){event.preventDefault();grade(['again','hard','good','easy'][Number(event.key)-1]);}}});
-render();if(localStorage.getItem(STARTER_LISTS_KEY)!=='1')addStarterVocabulary();if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('SW',e));
+render();
+if(localStorage.getItem(STARTER_LISTS_KEY)!=='1')addStarterVocabulary();
+
+async function setupUpdateSystem(){
+ if(!('serviceWorker' in navigator)||location.protocol==='file:')return;
+ try{
+  const registration=await navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'});
+  if(registration.waiting){waitingWorker=registration.waiting;setTimeout(()=>{if(!isActiveLearningSession())showUpdateNotification();},600);}
+  registration.addEventListener('updatefound',()=>{
+   const worker=registration.installing;
+   if(!worker)return;
+   worker.addEventListener('statechange',()=>{
+    if(worker.state==='installed'&&navigator.serviceWorker.controller){
+     waitingWorker=worker;
+     if(!isActiveLearningSession())showUpdateNotification();
+    }
+   });
+  });
+  const check=async()=>{try{await registration.update();}catch(e){console.warn('Wortnebel Updateprüfung',e);}};
+  check();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+  window.addEventListener('online',check);
+  updateCheckTimeout=setInterval(check,30*60*1000);
+ }catch(e){console.warn('Wortnebel Service Worker',e);}
+}
+
+sessionStorage.removeItem('wortnebel-reload-once');
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+ if(sessionStorage.getItem('wortnebel-reload-once')==='1')return;
+ sessionStorage.setItem('wortnebel-reload-once','1');
+ location.reload();
+});
+
+const previousRunningVersion=localStorage.getItem('wortnebel-last-running-version');
+if(previousRunningVersion&&previousRunningVersion!==APP_VERSION&&!localStorage.getItem(updateAnnouncementKey(APP_VERSION))){
+ setTimeout(()=>openReleaseNotes(),900);
+}
+localStorage.setItem('wortnebel-last-running-version',APP_VERSION);
+setupUpdateSystem();
