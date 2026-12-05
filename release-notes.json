@@ -1,0 +1,37 @@
+{
+  "releases": [
+    {
+      "version": "5.1.0",
+      "title": "Neu in Version 5.1",
+      "summary": "Wortnebel erinnert dich jetzt daran, deinen Lernfortschritt regelmäßig zu sichern.",
+      "notable": true,
+      "changes": [
+        "Backup-Erinnerungen auf der Startseite.",
+        "Anzeige des letzten Backup-Exports.",
+        "Übersicht über den Lernfortschritt seit dem letzten Export."
+      ]
+    },
+    {
+      "version": "5.0.0",
+      "title": "Was ist neu in Wortnebel 5.0?",
+      "summary": "Diese Version macht Updates einfacher und zuverlässiger.",
+      "notable": true,
+      "changes": [
+        "Automatische Suche nach neuen Versionen.",
+        "Updates direkt aus der installierten App.",
+        "Verbesserte Hinweise zu neuen Funktionen.",
+        "Zuverlässigere Verwaltung des App-Caches."
+      ]
+    },
+    {
+      "version": "4.2.4",
+      "title": "Was ist neu in Wortnebel 4.2.4?",
+      "summary": "Neue Sicherungsfunktionen und ein eigener Lernplan.",
+      "notable": false,
+      "changes": [
+        "Manuelle JSON-Backups mit Vorschau und ausdrücklicher Wiederherstellung.",
+        "Globale Tageslimits und konfigurierbare Lernpläne."
+      ]
+    }
+  ]
+}

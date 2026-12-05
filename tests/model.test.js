@@ -8,6 +8,8 @@ import {
   formatReviewDate,
   getEntryReviewSummary,
   getVocabularyRows,
+  ensureLearningPlan,
+  supportedTypesForCollection,
   newData,
   readData,
   recordGrade
@@ -20,6 +22,7 @@ const AT=new Date(2026,10,29,12).getTime();
 function setup({maxDaily=30,meaningDaily=5}={}){
  const data=newData();
  data.settings.maxDaily=maxDaily;
+ data.settings.newDaily=meaningDaily;
  data.settings.newDailyByType={meaning:meaningDaily,article:5,prep:5,plural:5};
  return {data,a:addCollection(data,'Sammlung A'),b:addCollection(data,'Sammlung B')};
 }
@@ -169,7 +172,60 @@ test('review summaries exclude archived, suspended, and invalid cards',()=>{
  const suspended=addMeaning(data,a,'Ausgesetzt');
  setReviewed(suspended.card,AT-DAY);suspended.card.suspended=true;
  assert.equal(getEntryReviewSummary(data,suspended.entry,AT).state,'none');
- const verb=addEntry(data,{lemma:'sich freuen',lang:'de',pos:'verb',meaning:'glücklich sein',collectionIds:[a.id]});
+ const verb=addEntry(data,{lemma:'sich freuen',lang:'de',pos:'verb',meaning:'',collectionIds:[a.id]});
  data.cards.push({id:'invalid-preposition',entryId:verb.id,kind:'prep',relationId:'missing',schedule:emptySchedule(AT)});
  assert.equal(getEntryReviewSummary(data,verb,AT).state,'none');
+});
+
+test('global new-exercise migration defaults to ten and preserves Lernplan settings',()=>{
+ const {data}=setup();
+ data.settings.newDailyByType={meaning:5,article:3,prep:2,plural:4};
+ delete data.settings.newDaily;
+ data.settings.learningPlan={collections:{}};
+ const loaded=readData(JSON.parse(JSON.stringify(data)));
+ assert.equal(loaded.settings.newDaily,10);
+ assert.ok(loaded.settings.learningPlan.collections);
+});
+
+test('later noun exercises require earlier successful reviews before a subsequent day',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ ensureLearningPlan(data);
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning','article','plural'],weight:100};
+ const meaning=data.cards.find(c=>c.entryId===entry.id&&c.kind==='meaning-front');
+ const article=data.cards.find(c=>c.entryId===entry.id&&c.kind==='article');
+ const plural=data.cards.find(c=>c.entryId===entry.id&&c.kind==='plural');
+ article.schedule=emptySchedule(AT);plural.schedule=emptySchedule(AT);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===article.id||c.id===plural.id),false);
+ recordGrade(data,meaning.id,'good',AT-DAY);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===article.id),true);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===plural.id),false);
+ recordGrade(data,article.id,'good',AT-DAY);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===plural.id),true);
+});
+
+test('explicit article-only Lernplan bypasses meaning progression',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['article','plural'],weight:100};
+ ensureLearningPlan(data);
+ const article=data.cards.find(c=>c.entryId===entry.id&&c.kind==='article');
+ const plural=data.cards.find(c=>c.entryId===entry.id&&c.kind==='plural');
+ article.schedule=emptySchedule(AT);plural.schedule=emptySchedule(AT);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===article.id),true);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(c=>c.id===plural.id),false);
+});
+
+test('explicit exercise filter bypasses meaning progression and due cards from one word remain eligible',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const cards=data.cards.filter(c=>c.entryId===entry.id);
+ for(const card of cards)setReviewed(card,AT-DAY);
+ const dueQueue=buildQueue(data,{type:'all',collection:a.id},AT,()=>0);
+ assert.equal(dueQueue.filter(c=>c.entryId===entry.id).length,cards.length);
+ const article=data.cards.find(c=>c.entryId===entry.id&&c.kind==='article');
+ article.schedule.reps=0;
+ article.schedule.dueAt=AT;
+ const articleQueue=buildQueue(data,{type:'article',collection:a.id},AT,()=>0);
+ assert.ok(articleQueue.some(c=>c.id===article.id));
 });
