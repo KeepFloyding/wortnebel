@@ -12,6 +12,18 @@ This project uses semantic versioning for release identifiers.
 
 ### Fixed
 
+## [5.1.0] - 2026-12-05
+
+### Added
+
+- Optional reminders to export learning-data backups.
+- Last backup-export information in Einstellungen.
+- Learning-activity tracking since the previous export.
+
+### Changed
+
+- Improved explanations of local data storage and manual backups.
+
 ## [5.0.0] - 2026-12-05
 
 ### Added

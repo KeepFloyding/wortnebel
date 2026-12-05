@@ -1,5 +1,5 @@
-const CACHE='wortnebel-offline-v5-0-0';
-const ASSETS=['./','./index.html','./styles.css','./app.js','./model.js','./scheduler.js','./dictionary.js','./vocabulary-import.js','./backup.js','./version.js','./release-notes.json','./data/b1-b2-starter.json','./data/a1-starter.json','./data/wortnebel-vocabulary.schema.json','./data/ai-vocabulary-prompt.txt','./offline-dictionary.js','./manifest.webmanifest','./icon.svg','./wortnebel-logo.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon.ico'];
+const CACHE='wortnebel-offline-v5-1-0';
+const ASSETS=['./','./index.html','./styles.css','./app.js','./model.js','./scheduler.js','./dictionary.js','./vocabulary-import.js','./backup.js','./backup-reminders.js','./version.js','./release-notes.json','./data/b1-b2-starter.json','./data/a1-starter.json','./data/wortnebel-vocabulary.schema.json','./data/ai-vocabulary-prompt.txt','./offline-dictionary.js','./manifest.webmanifest','./icon.svg','./wortnebel-logo.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon.ico'];
 
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));

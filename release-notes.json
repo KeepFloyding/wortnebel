@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "5.1.0",
+      "title": "Neu in Version 5.1",
+      "summary": "Wortnebel erinnert dich jetzt daran, deinen Lernfortschritt regelmäßig zu sichern.",
+      "notable": true,
+      "changes": [
+        "Backup-Erinnerungen auf der Startseite.",
+        "Anzeige des letzten Backup-Exports.",
+        "Übersicht über den Lernfortschritt seit dem letzten Export."
+      ]
+    },
+    {
       "version": "5.0.0",
       "title": "Was ist neu in Wortnebel 5.0?",
       "summary": "Diese Version macht Updates einfacher und zuverlässiger.",

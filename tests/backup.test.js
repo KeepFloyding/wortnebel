@@ -10,11 +10,11 @@ test('full backup contains metadata and can be validated without changing card i
  const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[collection.id]});
  data.reviewLog.push({cardId:data.cards[0].id,entryId:entry.id,at:123456,grade:'good'});
  const now=new Date(2026,11,5,7,30);
- const backup=createFullBackup(data,'5.0.0',now);
+ const backup=createFullBackup(data,'5.1.0',now);
  assert.equal(backup.application,'wortnebel');
  assert.equal(backup.format,'wortnebel-full-backup');
  assert.equal(backup.schemaVersion,1);
- assert.equal(backup.appVersion,'5.0.0');
+ assert.equal(backup.appVersion,'5.1.0');
  assert.equal(backup.exportTimestamp,now.toISOString());
  assert.equal(localBackupFilename(now),'wortnebel-backup-2026-12-05-0730.json');
  const cardIds=data.cards.map(card=>card.id).sort();
@@ -28,7 +28,7 @@ test('backup preview reports modern data counts and unknown old dates',()=>{
  const data=newData();
  addCollection(data,'Grundwortschatz');
  addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move'});
- const backup=createFullBackup(data,'5.0.0',new Date(2026,11,5,7,30));
+ const backup=createFullBackup(data,'5.1.0',new Date(2026,11,5,7,30));
  const preview=previewFullBackup(backup);
  assert.equal(preview.entries,1);
  assert.equal(preview.collections,1);

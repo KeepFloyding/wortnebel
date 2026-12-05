@@ -1,4 +1,5 @@
 import {emptySchedule,migrateLegacySchedule,reviewResult} from './scheduler.js';
+import {ensureBackupReminderMetadata,markMeaningfulChange,markGradedActivity,defaultBackupReminderMetadata,resetBackupReminderForRestore} from './backup-reminders.js';
 export const KEY='wordnest-v4'; // keep same localStorage key for seamless upgrades
 export const LEGACY_KEY='wordnest-private-v1';
 export const DAY=86400000;
@@ -38,7 +39,7 @@ export function cardIsValid(data,card,entry=data.entries.find(e=>e.id===card.ent
 }
 
 export const exerciseType=kind=>kind==='meaning-front'||kind==='meaning-reverse'?'meaning':kind;
-export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:10,newDailyByType:{meaning:5,article:5,prep:5,plural:5},maxInterval:365,resetHour:4,lookupConsent:false,learningPlan:{collections:{}}});
+export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:10,newDailyByType:{meaning:5,article:5,prep:5,plural:5},maxInterval:365,resetHour:4,lookupConsent:false,learningPlan:{collections:{}},backupReminder:defaultBackupReminderMetadata()});
 export const newData=()=>({version:6,entries:[],cards:[],collections:[],reviewLog:[],settings:defaultSettings(),migrationReport:[],createdAt:Date.now()});
 export const getDayKey=(time=Date.now(),resetHour=4)=>{const d=new Date(time);d.setHours(d.getHours()-resetHour);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 
@@ -92,7 +93,7 @@ export function addEntry(data,attrs){
  if(e.article&&!e.pos)e.pos='noun';
  e.relations=Array.isArray(attrs.relations)?attrs.relations.map(r=>({...r,id:typeof r.id==='string'&&r.id.trim()?r.id:uid()})):[];
  e.collectionIds=Array.isArray(attrs.collectionIds)?attrs.collectionIds:[];
- data.entries.push(e);syncCards(data);return e;
+ data.entries.push(e);syncCards(data);markMeaningfulChange(data.settings);return e;
 }
 export const cardKey=(entryId,kind,relationId='')=>`${entryId}|${kind}|${relationId}`;
 /** Canonical nominative plural forms. Never generate a plural from a suffix rule. */
@@ -224,6 +225,10 @@ export function readData(raw){
   ?structuredClone(raw.settings.learningPlan)
   :{collections:{}};
  const data={...newData(),...raw,settings};
+ ensureBackupReminderMetadata(data.settings);
+ if(!data.settings.backupReminder.firstMeaningfulAt&&(data.entries?.length||data.cards?.length||data.reviewLog?.length)){
+  data.settings.backupReminder.firstMeaningfulAt=Date.now();
+ }
  data.entries=data.entries.filter(e=>e&&typeof e.id==='string'&&typeof e.lemma==='string').map(e=>{
   const originalPlural=Array.isArray(e.pluralForms)&&e.pluralForms.length?e.pluralForms:e.plural;
   const pluralForms=parsePluralForms(originalPlural);
@@ -244,10 +249,10 @@ export function updateEntry(data,id,changes){
  const e=data.entries.find(e=>e.id===id);if(!e)throw Error('Wort nicht gefunden.');
  const lemma=normalizeLemma(changes.lemma||e.lemma);
  if(data.entries.some(x=>x.id!==id&&x.lang===e.lang&&wordKey(x.lemma,x.lang)===wordKey(lemma,e.lang)))throw Error('Dieses Wort existiert bereits.');
- Object.assign(e,changes,{lemma,updatedAt:Date.now()});syncCards(data);return e;
+ Object.assign(e,changes,{lemma,updatedAt:Date.now()});syncCards(data);markMeaningfulChange(data.settings);return e;
 }
-export function deleteEntry(data,id){data.entries=data.entries.filter(e=>e.id!==id);data.cards=data.cards.filter(c=>c.entryId!==id);for(const col of data.collections)col.entryIds=(col.entryIds||[]).filter(x=>x!==id);}
-export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);ensureLearningPlan(data);return col;}
+export function deleteEntry(data,id){data.entries=data.entries.filter(e=>e.id!==id);data.cards=data.cards.filter(c=>c.entryId!==id);for(const col of data.collections)col.entryIds=(col.entryIds||[]).filter(x=>x!==id);markMeaningfulChange(data.settings);}
+export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);ensureLearningPlan(data);markMeaningfulChange(data.settings);return col;}
 export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id===c.entryId);if(!e||c.suspended||c.archived||!cardIsValid(data,c,e))return false;
  if(filter.type&&filter.type!=='all'){
    const kind=filter.type==='meaning'?c.kind==='meaning-front':c.kind===filter.type;
@@ -459,6 +464,7 @@ export function recordGrade(data,cardId,grade,at=Date.now()){
  if(old.reps===0){delete card.pendingIntroduction;delete card.schedule.pendingIntroduction;}
  const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next)};
  data.reviewLog.push(log);if(data.reviewLog.length>50000)data.reviewLog=data.reviewLog.slice(-50000);
+ markGradedActivity(data.settings,at);
  return {card,log,repeat:grade==='again',wasNew:old.reps===0,isRepeatToday:already.length>0};
 }
 export function clozeForRelation(rel){const sentence=clean(rel.example);if(!sentence)return rel.context||'';const p=rel.preposition.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return sentence.replace(new RegExp(`\\b${p}\\b`,'i'),'_____');}

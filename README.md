@@ -25,8 +25,7 @@ Visit [wortnebel.app](https://wortnebel.app).
 Wortnebel stores vocabulary and learning progress in browser localStorage. It has no accounts or hosted user database, and it does not upload learning data. Public static files are used only for application updates.
 
 ## Backups
-
-Use **Einstellungen > Datensicherung** to export or restore a complete JSON backup. Restores preview the file and require confirmation before replacing the current learning state.
+Use **Einstellungen > Datensicherung** to export or restore a complete JSON backup. Restores preview the file and require confirmation before replacing the current learning state. Wortnebel can optionally remind you after meaningful local activity and seven days, but never creates or uploads backups automatically.
 
 ## Installation
 
