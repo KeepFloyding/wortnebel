@@ -2,7 +2,7 @@ export const FULL_BACKUP_APPLICATION='wortnebel';
 export const FULL_BACKUP_FORMAT='wortnebel-full-backup';
 export const FULL_BACKUP_SCHEMA_VERSION=1;
 
-export function createFullBackup(data, appVersion='5.2.0', now=new Date()){
+export function createFullBackup(data, appVersion='5.2.1', now=new Date()){
  if(!data||typeof data!== 'object')throw new Error('Keine Sicherungsdaten vorhanden.');
  const payload=structuredClone(data);
  if(payload.settings?.backupReminder)delete payload.settings.backupReminder;

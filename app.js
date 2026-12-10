@@ -1,4 +1,4 @@
-import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
+import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,earlyTenMinuteCards,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
 import {lookupVocabulary} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
@@ -61,7 +61,7 @@ function typeBadge(kind){return `<span class="chip">${typeLabel(kind)}</span>`;}
 function cardCounts(){return {words:data.entries.filter(e=>e.lang==='de').length,english:data.entries.filter(e=>e.lang==='en').length,cards:data.cards.filter(c=>!c.suspended&&!c.archived).length};}
 function filteredCards(type='all',collection='all',hardOnly=false,tenMinute=false,at=now()){return practiceCards(data,{type,collection,category:tenMinute?'soon':hardOnly?'difficult':'all'},at);}
 function collectionOptions(value='all'){return `<option value="all">Alle Sammlungen</option>`+data.collections.map(c=>`<option value="${H(c.id)}" ${c.id===value?'selected':''}>${H(c.name)}</option>`).join('');}
-function additionalQueue(kind,options=filter,at=now()){return buildQueue(data,options,at,Math.random,{mode:`additional-${kind}`,batchSize:5});}
+function additionalQueue(kind,options=filter,at=now()){return buildQueue(data,options,at,Math.random,{mode:`additional-${kind}`});}
 function backupReminderCard(){
  const status=backupReminderStatus(data,now());
  if(!status.eligible||view==='study'||isActiveLearningSession())return '';
@@ -237,6 +237,9 @@ function studyView(){
  <div class="row between"><button class="btn ghost sm" data-action="edit-entry" data-id="${H(e.id)}">✎ Wort bearbeiten</button><button class="btn ghost sm" data-action="toggle-suspend" data-id="${H(c.id)}">Karte aussetzen</button></div></section>`;
 }
 function finishedView(){const remaining=dailyStats(data,now(),session.filter).due.length;
+ if(session.extra){
+  return `<div class="review-container">${header('WEITERLERNEN','Alle Wiederholungen erledigt!','Alle aktuell fälligen Wiederholungen sind bearbeitet.')}<div class="card" style="text-align:center"><div class="stat-num">${session.done}</div><p class="soft">Zusätzliche Wiederholungen in dieser Runde</p><div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="stop-review">Zur Startseite</button></div></div></div>`;
+ }
  const upcoming=data.cards.filter(c=>matchingCard(data,c,session.filter)&&c.schedule.reps>0&&c.schedule.dueAt>now())
   .sort((a,b)=>a.schedule.dueAt-b.schedule.dueAt).slice(0,3);
  const next=upcoming.length?`<div style="margin:20px auto;text-align:left;max-width:340px"><div class="eyebrow" style="margin-bottom:9px">NÄCHSTE WIEDERHOLUNGEN</div>${upcoming.map(c=>`<div class="list-row"><span class="tiny">${H(data.entries.find(e=>e.id===c.entryId)?.lemma||'Wort')}</span><span class="soft tiny">${formatReviewDate(c.schedule.dueAt)}</span></div>`).join('')}</div>`:'';
@@ -258,9 +261,26 @@ function startAdditionalLearning(kind){
  if(!queue.length){openContinueDialog(options);return;}
  closeDialog();session={mode:'learn',queue:queue.map(c=>c.id),index:0,filter:options,revealed:false,done:0,newDone:0,extra:true};view='study';render();
 }
+function refreshAdditionalReviewQueue(){
+ const at=now();
+ if(!session||session.mode!=='learn')return;
+ const ordinary=buildQueue(data,session.filter,at,Math.random,{mode:'additional-reviews',excludeCardId:session.lastGradedCardId});
+ const early=earlyTenMinuteCards(data,session.filter,at,session.lastGradedCardId);
+ const pending=session.queue.slice(session.index).filter(cardId=>{
+  const card=data.cards.find(c=>c.id===cardId);
+  return card?.schedule?.dueAt<=at||early.some(item=>item.id===cardId);
+ });
+ const queueIds=[...new Set([
+  ...ordinary.map(card=>card.id),
+  ...pending,
+  ...early.map(card=>card.id)
+ ])];
+ session.queue=queueIds;
+ session.index=0;
+}
 function grade(grade){if(!session||session.mode==='practice'||!session.revealed||session.busy)return;session.busy=true;
  try{const c=data.cards.find(c=>c.id===session.queue[session.index]);if(!c)return;
- const result=recordGrade(data,c.id,grade,now());session.done++;if(result.wasNew)session.newDone++;session.index++;session.revealed=false;persist();render();}finally{session.busy=false;}}
+ const result=recordGrade(data,c.id,grade,now());session.done++;if(result.wasNew)session.newDone++;session.lastGradedCardId=c.id;session.index++;session.revealed=false;refreshAdditionalReviewQueue();persist();render();}finally{session.busy=false;}}
 /** Separate free-practice setup: meaning is the default, regardless of scheduled Lernen filters. */
 function openPracticeSetup(){
  openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>

@@ -12,6 +12,17 @@ This project uses semantic versioning for release identifiers.
 
 ### Fixed
 
+## [5.2.1] - 2026-12-10
+
+### Changed
+
+- Unlimited additional review sessions; the five-card batch limit was removed.
+- Additional reviews automatically continue as cards become due.
+
+### Fixed
+
+- Daily learning goals no longer restrict additional due reviews.
+
 ## [5.2.0] - 2026-12-10
 
 ### Added

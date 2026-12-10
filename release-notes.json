@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "5.2.1",
+      "title": "Neu in Wortnebel 5.2.1",
+      "summary": "Zusätzliche Wiederholungen sind jetzt unbegrenzt.",
+      "notable": true,
+      "changes": [
+        "Du kannst jetzt so viele zusätzliche Wiederholungen machen, wie du möchtest.",
+        "Das bisherige Limit von fünf Karten wurde entfernt."
+      ]
+    },
+    {
       "version": "5.2.0",
       "title": "Neu in Wortnebel 5.2",
       "summary": "Wortnebel wurde aktualisiert. Üben ist flexibler und deine Einstellungen werden jetzt automatisch gespeichert.",
