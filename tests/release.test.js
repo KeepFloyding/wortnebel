@@ -15,24 +15,23 @@ test('release version is consistent across app, service worker and release notes
  assert.ok(releaseNotes.releases.some(release=>release.version===APP_VERSION&&release.notable));
 });
 
-test('V5.2 settings layout and practice checkmark regressions remain fixed',()=>{
+test('V5.2 settings layout and original practice navigation remain fixed',()=>{
  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
- assert.match(app,/Heute mit „10 Min\.“ bewertet/);
- assert.match(app,/practice-checkmark/);
- assert.match(app,/aria-label="Als erfolgreich geübt markieren"/);
- assert.doesNotMatch(app,/practice-actions.*Nächste Karte/);
+ assert.doesNotMatch(app,/practice-checkmark/);
+ assert.doesNotMatch(app,/class="practice-checkmark"/);
+ assert.match(app,/Nächste Karte →/);
  assert.match(app,/class="settings-collapsible"/);
  assert.match(app,/<section class="card"><div class="row between"><div><strong>Version/);
  assert.match(app,/<section class="card"><label class="checkline" id="set-consent"|<section class="card"><label class="checkline"><input type="checkbox" id="set-consent"/);
  assert.match(app,/<h3>Datensicherung<\/h3>/);
- assert.match(css,/\.practice-checkmark/);
 });
 
-test('practice category dropdown exposes exactly the three required options',()=>{
+test('practice setup exposes mutually exclusive checkbox filters and no category dropdown',()=>{
  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/\<option value="all" selected\>Alle Karten<\/option\>/);
- assert.match(app,/\<option value="difficult"\>Schwierige Karten<\/option\>/);
- assert.match(app,/\<option value="soon"\>Heute mit „10 Min\.“ bewertet<\/option\>/);
+ assert.match(app,/id="practice-hard".*> Nur schwierige Karten/);
+ assert.match(app,/id="practice-ten-minute".*> Nur heute mit „10 Min\.“ bewertete Karten/);
+ assert.ok(app.includes("if(event.target.id==='practice-hard'&&event.target.checked)$('#practice-ten-minute').checked=false"));
+ assert.ok(app.includes("if(event.target.id==='practice-ten-minute'&&event.target.checked)$('#practice-hard').checked=false"));
+ assert.doesNotMatch(app,/practice-category/);
  assert.doesNotMatch(app,/In den nächsten 10 Minuten/);
 });

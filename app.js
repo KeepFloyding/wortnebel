@@ -9,7 +9,7 @@ const $=q=>document.querySelector(q);
 const H=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const now=()=>Date.now();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`r${now()}${Math.random()}`;
-let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false,category:'all'},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
 let waitingWorker=null,updateCheckTimeout=null,updatePromptVisible=false,exportInProgress=false,pendingCollectionId=null;
 const STARTER_LISTS=['b1-b2-starter.json','a1-starter.json'];
 const STARTER_LISTS_KEY='wortnebel-starter-lists-v1';
@@ -59,7 +59,7 @@ function header(kicker,title,description='',extra=''){return `<header class="top
 function typeLabel(kind){return kind==='meaning-front'||kind==='meaning-reverse'?'Bedeutung':kind==='article'?'Artikel':kind==='plural'?'Pluralformen':'Präpositionen';}
 function typeBadge(kind){return `<span class="chip">${typeLabel(kind)}</span>`;}
 function cardCounts(){return {words:data.entries.filter(e=>e.lang==='de').length,english:data.entries.filter(e=>e.lang==='en').length,cards:data.cards.filter(c=>!c.suspended&&!c.archived).length};}
-function filteredCards(type='all',collection='all',category='all',at=now()){return practiceCards(data,{type,collection,category},at);}
+function filteredCards(type='all',collection='all',hardOnly=false,tenMinute=false,at=now()){return practiceCards(data,{type,collection,category:tenMinute?'soon':hardOnly?'difficult':'all'},at);}
 function collectionOptions(value='all'){return `<option value="all">Alle Sammlungen</option>`+data.collections.map(c=>`<option value="${H(c.id)}" ${c.id===value?'selected':''}>${H(c.name)}</option>`).join('');}
 function additionalQueue(kind,options=filter,at=now()){return buildQueue(data,options,at,Math.random,{mode:`additional-${kind}`,batchSize:5});}
 function backupReminderCard(){
@@ -91,13 +91,13 @@ function homeView(){
  </section>
  ${targetReached?'<p class="help" style="margin:12px 0 0">Super! Du hast dein Tagesziel erreicht.</p>':''}
  <div style="height:18px"></div>
- <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${H(title)}</h2><p>${H(message)}</p>${dueNotice}<div class="hero-buttons">${showContinue?'<button class="btn light big" data-action="continue-learning">Weiterlernen <span aria-hidden="true">→</span></button>':`<button class="btn light big" data-action="start-review" ${queue.length?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button>`}<button class="btn light big" data-action="start-practice" ${filteredCards('all',filter.collection,'all').length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
+ <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${H(title)}</h2><p>${H(message)}</p>${dueNotice}<div class="hero-buttons">${showContinue?'<button class="btn light big" data-action="continue-learning">Weiterlernen <span aria-hidden="true">→</span></button>':`<button class="btn light big" data-action="start-review" ${queue.length?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button>`}<button class="btn light big" data-action="start-practice" ${filteredCards('all',filter.collection,false,false).length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
  ${backupReminderCard()}
  <div class="section-heading"><h2 class="section-title">Lernen eingrenzen</h2><span class="soft tiny">Optional</span></div>
  <div class="filter-card"><div class="filters">
   <div class="field"><label for="filter-type">Übungstyp</label><select class="select" id="filter-type"><option value="all">Alle Übungstypen</option><option value="meaning" ${filter.type==='meaning'?'selected':''}>Bedeutungen</option><option value="article" ${filter.type==='article'?'selected':''}>Artikel</option><option value="prep" ${filter.type==='prep'?'selected':''}>Präpositionen</option><option value="plural" ${filter.type==='plural'?'selected':''}>Pluralformen</option></select></div>
   <div class="field"><label for="filter-collection">Sammlung</label><select class="select" id="filter-collection">${collectionOptions(filter.collection)}</select></div>
- </div><p class="help" style="margin-bottom:0">Lernen plant fällige Karten. Üben bietet drei unabhängige Kategorien und verändert deinen Lernstand nicht.</p></div>
+ </div><p class="help" style="margin-bottom:0">Lernen plant fällige Karten. Üben ist unbegrenzt und verändert deinen Lernstand nicht.</p></div>
  <div class="section-heading"><h2 class="section-title">Dein Wortschatz</h2><button class="btn sm" data-action="new-entry">+ Neues Wort</button></div>
  <section class="grid"><div class="stat"><span class="stat-num">${cardCounts().words}</span><div class="stat-name">Deutsche Wörter</div></div><div class="stat"><span class="stat-num">${cardCounts().cards}</span><div class="stat-name">Aktive Übungen</div></div><div class="stat"><span class="stat-num">${data.collections.length}</span><div class="stat-name">Sammlungen</div></div></section>
  ${data.entries.length===0?`<div class="card" style="margin-top:22px"><div class="empty"><strong>Dein Wortgarten ist noch leer.</strong>Füge ein Wort hinzu oder importiere deine alte Sicherung.<p><button class="btn primary" data-action="new-entry">Erstes Wort hinzufügen</button></p></div></div>`:''}
@@ -227,13 +227,13 @@ function studyView(){
  const practice=session.mode==='practice',index=session.index,total=session.queue.length;
  const scheduler=c.schedule||emptySchedule(),labels=practice?null:previewIntervals(scheduler,data.settings);
  const moreDetails=`<details class="more-info"><summary>Mehr Informationen</summary><div class="tiny soft">${e.article?`Artikel: ${H(e.article)}<br>`:''}${e.plural?`Plural: ${H(e.plural)}<br>`:''}${e.translation?`Englisch: ${H(e.translation)}<br>`:''}${e.meaning?`Bedeutung: ${H(e.meaning)}<br>`:''}${e.synonyms?`Synonyme: ${H(e.synonyms)}<br>`:''}${e.antonyms?`Antonyme: ${H(e.antonyms)}<br>`:''}</div></details>`;
- const categoryLabel=session?.filter?.category==='difficult'?'Schwierige Karten':session?.filter?.category==='soon'||session?.filter?.category==='ten-minute'||session?.filter?.category==='ten-minutes'? 'Heute mit „10 Min.“ bewertet':'Alle Karten';
+ const categoryLabel=session?.filter?.tenMinute?'Heute mit „10 Min.“ bewertet':session?.filter?.hardOnly?'Schwierige Karten':'Alle Karten';
  return `<section class="review-container"><div class="topline" style="margin-bottom:13px"><div><div class="eyebrow">${practice?'FREIES ÜBEN · '+H(categoryLabel)+' · ':''}${H(typeLabel(c.kind))}</div><div class="soft tiny" style="margin-top:6px">Karte ${index+1} von ${total}${!practice&&scheduler.reps===0?' · Neu':''}</div></div><button class="btn sm" data-action="stop-review">✕ Beenden</button></div>
  ${practice?'<div class="notice practice-notice">∞ Unbegrenzt üben – dein FSRS-Lernstand bleibt unverändert.</div>':''}
  <div class="progress" style="margin-bottom:25px"><div style="width:${Math.round(index/Math.max(1,total)*100)}%"></div></div>
  <div class="review-card"><div class="review-type">${c.kind==='article'?'Welcher Artikel?':c.kind==='plural'?'Wie lautet der Plural?':c.kind==='prep'?'Präposition und Kasus?':'Was bedeutet das?'}</div><div class="review-term">${H(prompt)}</div>${hint?`<div class="review-explain">${H(hint)}</div>`:''}
  ${session.revealed?`<div class="review-answer"><div class="answer-eyebrow">ANTWORT</div><strong>${H(answer)}</strong></div>${details}${moreDetails}`:`<button class="btn primary big" data-action="reveal">Antwort zeigen</button>`}</div>
- ${session.revealed?(practice?`<div class="practice-actions"><button class="practice-checkmark" type="button" data-action="next-practice" aria-label="Als erfolgreich geübt markieren">✓</button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','10 Min.'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
+ ${session.revealed?(practice?`<div class="practice-actions"><button class="btn primary big" data-action="next-practice">Nächste Karte →</button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','10 Min.'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
  <div class="row between"><button class="btn ghost sm" data-action="edit-entry" data-id="${H(e.id)}">✎ Wort bearbeiten</button><button class="btn ghost sm" data-action="toggle-suspend" data-id="${H(c.id)}">Karte aussetzen</button></div></section>`;
 }
 function finishedView(){const remaining=dailyStats(data,now(),session.filter).due.length;
@@ -266,36 +266,37 @@ function openPracticeSetup(){
  openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
  <div class="modal-content">
   <p class="help">Übe beliebig oft – ohne Tageslimit und ohne Änderung deines FSRS-Lernstands.</p>
-  <div class="field"><label for="practice-category">Kategorie</label><select class="select" id="practice-category"><option value="all" selected>Alle Karten</option><option value="difficult">Schwierige Karten</option><option value="soon">Heute mit „10 Min.“ bewertet</option></select></div>
   <div class="field"><label for="practice-type">Übungstyp</label><select class="select" id="practice-type">
    <option value="meaning" selected>Bedeutungen</option><option value="all">Alle Übungstypen</option>
    <option value="article">Artikel</option><option value="prep">Präpositionen</option><option value="plural">Pluralformen</option>
   </select></div>
   <div class="field" style="margin-top:14px"><label for="practice-collection">Sammlung</label><select class="select" id="practice-collection">${collectionOptions(filter.collection)}</select></div>
+  <label class="checkline" style="margin-top:14px"><input type="checkbox" id="practice-hard"> Nur schwierige Karten</label>
+  <label class="checkline" style="margin-top:8px"><input type="checkbox" id="practice-ten-minute"> Nur heute mit „10 Min.“ bewertete Karten</label>
   <div id="practice-available" role="status" aria-live="polite"></div>
   <div class="modal-footer"><button class="btn" data-action="close-dialog">Abbrechen</button><button class="btn primary" id="practice-go" data-action="confirm-practice">Üben starten</button></div>
  </div>`);
  updatePracticeAvailability();
 }
-function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'meaning',collection:$('#practice-collection')?.value||'all',category:$('#practice-category')?.value||'all'};}
+function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'meaning',collection:$('#practice-collection')?.value||'all',hardOnly:$('#practice-hard')?.checked||false,tenMinute:$('#practice-ten-minute')?.checked||false};}
 function updatePracticeAvailability(){
  if(!$('#practice-available'))return;
- const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.category).length;
- const unavailable=options.category==='soon'?'<strong>Heute noch keine Karte mit „10 Min.“ bewertet.</strong><br>Bewerte eine Karte beim Lernen mit „10 Min.“ – sie wird danach für dieses Üben verfügbar.'
-  :options.type==='prep'&&!filteredCards('prep',options.collection,'all').length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.'
+ const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.hardOnly,options.tenMinute).length;
+ const unavailable=options.tenMinute?'<strong>Heute noch keine Karte mit „10 Min.“ bewertet.</strong><br>Bewerte eine Karte beim Lernen mit „10 Min.“ – sie wird danach für dieses Üben verfügbar.'
+  :options.type==='prep'&&!filteredCards('prep',options.collection,false,false).length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.'
   :'Keine passenden Übungen verfügbar. Füge neue Wörter hinzu oder passe die Filter an.';
  $('#practice-available').innerHTML=count?`<p class="help">${count} passende Übungen verfügbar.</p>`:`<div class="notice">${unavailable}<br><button class="btn sm" data-action="practice-open-words" style="margin-top:10px">Wörter öffnen</button></div>`;
  $('#practice-go').disabled=!count;
 }
 function startPractice(options=selectedPracticeFilter()){
- const cards=shuffle(filteredCards(options.type,options.collection,options.category));
+ const cards=shuffle(filteredCards(options.type,options.collection,options.hardOnly,options.tenMinute));
  if(!cards.length){updatePracticeAvailability();return;}
  closeDialog();session={mode:'practice',queue:cards.map(c=>c.id),index:0,filter:{...options},revealed:false,done:0,newDone:0};view='study';render();
 }
 function nextPractice(){if(!session||session.mode!=='practice')return;
  const prior=session.queue[session.index];session.done++;session.index++;
  if(session.index>=session.queue.length){
-  const cards=shuffle(filteredCards(session.filter.type,session.filter.collection,session.filter.category));
+  const cards=shuffle(filteredCards(session.filter.type,session.filter.collection,session.filter.hardOnly,session.filter.tenMinute));
   if(!cards.length){route('home');return;}
   if(cards.length>1&&cards[0].id===prior){const first=cards.shift();cards.push(first);}
   session.queue=cards.map(c=>c.id);session.index=0;
@@ -572,7 +573,9 @@ document.addEventListener('change',event=>{
  if(event.target.id==='filter-collection'){filter.collection=event.target.value;render();}
  if(event.target.classList?.contains('learning-plan-enabled')||event.target.classList?.contains('learning-plan-weight'))updateLearningPlanPercentages();
  if(event.target.id?.startsWith('learn-weight-'))updateLearningPlanPercentages();
- if(['practice-category','practice-type','practice-collection'].includes(event.target.id))updatePracticeAvailability();
+ if(event.target.id==='practice-hard'&&event.target.checked)$('#practice-ten-minute').checked=false;
+ if(event.target.id==='practice-ten-minute'&&event.target.checked)$('#practice-hard').checked=false;
+ if(['practice-hard','practice-ten-minute','practice-type','practice-collection'].includes(event.target.id))updatePracticeAvailability();
  if(event.target.id==='word-pos'){wordType=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='word-col'){collectionFilter=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='word-status'){wordStatus=event.target.value;$('#word-list').innerHTML=wordList();}

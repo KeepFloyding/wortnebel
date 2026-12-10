@@ -97,5 +97,3 @@
 .settings-collapsible summary::-webkit-details-marker{display:none}
 .settings-collapsible[open] summary span:last-child{transform:rotate(180deg)}
 .settings-collapsible .card{border:0;border-radius:0;margin:0}
-.practice-checkmark{width:56px;height:56px;border-radius:50%;border:0;background:#dcead8;color:#2f5a43;font-size:27px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(33,68,53,.12)}
-.practice-checkmark:hover,.practice-checkmark:focus-visible{background:#cfe2c9;outline:3px solid rgba(47,90,67,.18)}
