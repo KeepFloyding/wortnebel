@@ -393,9 +393,11 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
   });
   capacity=Math.max(capacity,sameDayDue.length);
  }
- for(const c of spaceSiblings(shuffle(mode==='additional-new'?[]:s.due,rng),rng)){
+ const reviewCandidates=mode==='additional-reviews'
+  ?[...s.due].sort((a,b)=>Number(a.schedule?.dueAt||0)-Number(b.schedule?.dueAt||0))
+  :shuffle(mode==='additional-new'?[]:s.due,rng);
+ for(const c of mode==='additional-reviews'?reviewCandidates:spaceSiblings(reviewCandidates,rng)){
   if(mode==='daily'&&capacity<=0)break;
-  if(mode==='additional-reviews'&&due.length>=batchSize)break;
   due.push(c);if(mode==='daily')capacity--;
  }
  if(mode==='additional-reviews')capacity=0;
@@ -488,7 +490,10 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
   const card=available[0];
   chosenIds.add(card.id);newCards.push(card);remainingNew--;capacity--;
  }
- const orderedDue=spaceSiblings(due,rng),orderedNew=spaceSiblings(newCards,rng);
+ const orderedDue=mode==='additional-reviews'
+  ?[...due].sort((a,b)=>Number(a.schedule?.dueAt||0)-Number(b.schedule?.dueAt||0))
+  :spaceSiblings(due,rng);
+ const orderedNew=spaceSiblings(newCards,rng);
  if(orderedDue.length&&orderedNew.length>1&&orderedDue.at(-1).entryId===orderedNew[0].entryId){
   const alternative=orderedNew.findIndex(c=>c.entryId!==orderedDue.at(-1).entryId);
   if(alternative>0)[orderedNew[0],orderedNew[alternative]]=[orderedNew[alternative],orderedNew[0]];

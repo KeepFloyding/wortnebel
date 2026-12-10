@@ -124,6 +124,40 @@ test('additional reviews include due cards, exclude future cards, and respect co
  assert.ok(queue.every(card=>card.schedule.dueAt<=AT));
 });
 
+test('additional reviews have no five-card limit and include 30 due cards',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const due=[];
+ for(let i=0;i<30;i++){
+  const card=addMeaning(data,a,`Wiederholung ${i}`).card;
+  setReviewed(card,AT-DAY-i*60000);
+  due.push(card);
+ }
+ const future=addMeaning(data,a,'Zukunft').card;
+ setReviewed(future,AT+DAY);
+ const queue=buildQueue(data,{collection:a.id},AT,()=>0,{mode:'additional-reviews'});
+ assert.equal(queue.length,30);
+ assert.equal(new Set(queue.map(card=>card.id)).size,30);
+ assert.ok(queue.every(card=>due.includes(card)));
+ assert.ok(queue.every(card=>card.schedule.dueAt<=AT));
+ assert.ok(queue[0].schedule.dueAt<=queue.at(-1).schedule.dueAt);
+ assert.equal(queue.some(card=>card.id===future.id),false);
+});
+
+test('additional reviews add cards when their short interval becomes due',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const shortCard=addMeaning(data,a,'Kurz').card;
+ setReviewed(shortCard,AT-DAY);
+ const at=new Date(2026,10,29,9,0).getTime();
+ recordGrade(data,shortCard.id,'again',at);
+ assert.equal(buildQueue(data,{collection:a.id},at,()=>0,{mode:'additional-reviews'}).length,0);
+ assert.equal(buildQueue(data,{collection:a.id},at+5*60000,()=>0,{mode:'additional-reviews'}).length,0);
+ const dueAt=at+10*60000;
+ const queue=buildQueue(data,{collection:a.id},dueAt,()=>0,{mode:'additional-reviews'});
+ assert.equal(queue.some(card=>card.id===shortCard.id),true);
+ assert.equal(queue.every(card=>card.schedule.dueAt<=dueAt),true);
+ assert.equal(queue.every(card=>card.schedule.reps>0),true);
+});
+
 test('short-interval reviews become due on time, survive reloads, and count once daily',()=>{
  const {data,a}=setup({maxDaily:1});
  const at=new Date(2026,10,29,9,0).getTime();
