@@ -261,6 +261,24 @@ export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id
  if(filter.collection&&filter.collection!=='all'&&!(e.collectionIds||[]).includes(filter.collection))return false;
  return true;
 }
+export function practiceCards(data,filter={},at=Date.now()){
+ const base=data.cards.filter(c=>matchingCard(data,c,filter));
+ const category=filter.category||'all';
+ if(category==='difficult'){
+  return base.filter(c=>Number(c.schedule?.difficulty)>=7||['hard','again'].includes(c.schedule?.lastGrade));
+ }
+ if(category==='soon'||category==='ten-minute'||category==='ten-minutes'){
+  const hour=data.settings.resetHour??4;
+  const ratedCardIds=new Set();
+  for(const log of data.reviewLog||[]){
+   if(!log || getDayKey(log.at,hour)!==getDayKey(at,hour))continue;
+   const explicit=log.tenMinutes===true||log.tenMinute===true||log.rating==='10-minutes'||log.rating==='ten-minutes'||log.rating==='10-minute'||log.rating==='ten-minute'||log.action==='10-minutes'||log.action==='ten-minutes'||log.action==='10-minute'||log.action==='ten-minute'||log.button==='10 Min.'||log.button==='10 Min';
+   if(explicit&&typeof log.cardId==='string')ratedCardIds.add(log.cardId);
+  }
+  return base.filter(c=>ratedCardIds.has(c.id));
+ }
+ return base;
+}
 export function getEntryReviewSummary(data,entry,at=Date.now()){
  const cards=data.cards.filter(c=>c.entryId===entry.id&&!c.suspended&&!c.archived&&cardIsValid(data,c,entry));
  const learned=cards.filter(c=>Number(c.schedule?.reps)>0&&Number.isFinite(Number(c.schedule?.dueAt))&&Number(c.schedule.dueAt)>0)
@@ -318,6 +336,21 @@ export function dailyStats(data,at=Date.now(),filter={}) {
  const liveCards=new Map(data.cards.filter(c=>!c.archived&&cardIsValid(data,c)).map(c=>[c.id,c]));
  const logs=data.reviewLog.filter(l=>l.cardId&&liveCards.has(l.cardId)&&getDayKey(l.at,hour)===day);
  const graded=new Set(logs.map(l=>l.cardId));
+ const newWords=new Set();
+ for(const log of [...logs].sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0))){
+  if(log.grade==='again')continue;
+  const card=liveCards.get(log.cardId);
+  if(!card?.entryId)continue;
+  if(log.prior&&Number(log.prior.reps)>0)continue;
+  const hasEarlierSuccessfulLog=data.reviewLog.some(previous=>{
+   if(previous.entryId!==log.entryId||previous.grade==='again'||previous.at>=log.at)return false;
+   return getDayKey(previous.at,hour)!==day;
+  });
+  if(hasEarlierSuccessfulLog)continue;
+  const entryCard=data.cards.find(item=>item.entryId===card.entryId);
+  if(entryCard?.introducedAt&&getDayKey(entryCard.introducedAt,hour)!==day)continue;
+  newWords.add(card.entryId);
+ }
  const introduced=new Set(data.cards.filter(c=>liveCards.has(c.id)&&c.introducedAt&&getDayKey(c.introducedAt,hour)===day).map(c=>c.id));
  // Retain older V4.1 introduction markers when present.
  for(const c of data.cards)if(liveCards.has(c.id)&&!introduced.has(c.id)&&c.lastIntroducedAt&&getDayKey(c.lastIntroducedAt,hour)===day)introduced.add(c.id);
@@ -334,7 +367,7 @@ export function dailyStats(data,at=Date.now(),filter={}) {
  const introducedByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,0]));
  for(const c of data.cards)if(introduced.has(c.id)&&introducedByType[exerciseType(c.kind)]!==undefined)introducedByType[exerciseType(c.kind)]++;
  const newRemainingByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,Math.max(0,(data.settings.newDaily??10)-introduced.size)]));
- return {day,graded,introduced,introducedByType,newRemainingByType,due,fresh,totalDue:allDue.length,reviewRemaining,newRemaining,reviewedToday:graded.size};
+ return {day,graded,introduced,newWords,newWordsToday:newWords.size,introducedByType,newRemainingByType,due,fresh,totalDue:allDue.length,reviewRemaining,newRemaining,reviewedToday:graded.size};
 }
 export function shuffle(arr,rng=Math.random){const copy=[...arr];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 /** Separate sibling-new cards as far as the eligible queue permits while preserving priority for due reviews. */
@@ -352,6 +385,14 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
  const s=dailyStats(data,at,filter),due=[],newCards=[];
  const mode=options.mode||'daily',batchSize=Math.max(1,Math.floor(options.batchSize||5));
  let capacity=mode==='daily'?s.reviewRemaining:batchSize;
+ if(mode==='daily'){
+  const today=getDayKey(at,data.settings.resetHour);
+  const sameDayDue=s.due.filter(card=>{
+   if(card.schedule?.dueAt>at)return false;
+   return data.reviewLog.some(log=>log.cardId===card.id&&getDayKey(log.at,data.settings.resetHour)===today);
+  });
+  capacity=Math.max(capacity,sameDayDue.length);
+ }
  for(const c of spaceSiblings(shuffle(mode==='additional-new'?[]:s.due,rng),rng)){
   if(mode==='daily'&&capacity<=0)break;
   if(mode==='additional-reviews'&&due.length>=batchSize)break;
@@ -462,7 +503,8 @@ export function recordGrade(data,cardId,grade,at=Date.now()){
  const next=reviewResult(card.schedule,grade,data.settings,at);
  card.schedule=next;if(!card.introducedAt&&old.reps===0)card.introducedAt=at;
  if(old.reps===0){delete card.pendingIntroduction;delete card.schedule.pendingIntroduction;}
- const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next)};
+ const tenMinutes=grade==='again';
+ const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next),...(tenMinutes?{rating:'ten-minutes',tenMinutes:true}:{})};
  data.reviewLog.push(log);if(data.reviewLog.length>50000)data.reviewLog=data.reviewLog.slice(-50000);
  markGradedActivity(data.settings,at);
  return {card,log,repeat:grade==='again',wasNew:old.reps===0,isRepeatToday:already.length>0};

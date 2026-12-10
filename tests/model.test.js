@@ -12,7 +12,8 @@ import {
   supportedTypesForCollection,
   newData,
   readData,
-  recordGrade
+  recordGrade,
+  practiceCards
 } from '../model.js';
 import {emptySchedule} from '../scheduler.js';
 
@@ -139,7 +140,7 @@ test('short-interval reviews become due on time, survive reloads, and count once
  assert.equal(buildQueue(restored,{},at+5*60*1000,()=>0,{mode:'additional-reviews'}).length,0);
 
  const dueAt=at+10*60*1000;
- assert.equal(buildQueue(restored,{},dueAt).some(item=>item.id===card.id),false);
+ assert.equal(buildQueue(restored,{},dueAt).some(item=>item.id===card.id),true);
  assert.equal(buildQueue(restored,{},dueAt,()=>0,{mode:'additional-reviews'}).some(item=>item.id===card.id),true);
  const priorReps=restoredCard.schedule.reps;
  recordGrade(restored,restoredCard.id,'again',dueAt);
@@ -262,4 +263,67 @@ test('explicit exercise filter bypasses meaning progression and due cards from o
  article.schedule.dueAt=AT;
  const articleQueue=buildQueue(data,{type:'article',collection:a.id},AT,()=>0);
  assert.ok(articleQueue.some(c=>c.id===article.id));
+});
+
+test('practice categories are independent and soon includes due and upcoming cards only',()=>{
+ const {data,a}=setup();
+ const early=addMeaning(data,a,'Früh').card;
+ early.schedule={...early.schedule,reps:2,difficulty:8,lastGrade:'hard',dueAt:AT+8*3600000};
+ const later=addMeaning(data,a,'Später').card;
+ later.schedule={...later.schedule,reps:2,difficulty:3,lastGrade:'good',dueAt:AT+2*3600000};
+ const newCard=addMeaning(data,a,'Neu').card;
+ newCard.schedule={...newCard.schedule,reps:0,dueAt:AT};
+
+ recordGrade(data,early.id,'again',AT);
+ recordGrade(data,early.id,'again',AT+60000);
+ recordGrade(data,later.id,'good',AT);
+ early.schedule.dueAt=AT+8*3600000;
+ assert.deepEqual(practiceCards(data,{collection:a.id,category:'difficult'},AT).map(c=>c.id),[early.id]);
+ assert.deepEqual(practiceCards(data,{collection:a.id,category:'soon'},AT).map(c=>c.id),[early.id]);
+ assert.equal(practiceCards(data,{collection:a.id,category:'all'},AT).length,3);
+});
+
+test('ten-minute practice uses an explicit current-day action and excludes yesterday and other ratings',()=>{
+ const {data,a,b}=setup();
+ const today=addMeaning(data,a,'Heute zehn Minuten').card;
+ const yesterday=addMeaning(data,b,'Gestern zehn Minuten').card;
+ const good=addMeaning(data,a,'Andere Bewertung').card;
+
+ recordGrade(data,today.id,'again',AT);
+ recordGrade(data,yesterday.id,'again',AT-DAY);
+ recordGrade(data,good.id,'good',AT);
+ today.schedule.dueAt=AT+6*3600000;
+ today.schedule.difficulty=3;
+ today.schedule.lastGrade='good';
+ good.schedule.difficulty=3;
+ const scheduleBefore=structuredClone(today.schedule);
+
+ assert.deepEqual(practiceCards(data,{collection:a.id,category:'soon'},AT).map(c=>c.id),[today.id]);
+ assert.equal(practiceCards(data,{collection:a.id,category:'soon',type:'article'},AT).length,0);
+ assert.equal(practiceCards(data,{collection:b.id,category:'soon'},AT).length,0);
+ assert.equal(practiceCards(data,{collection:a.id,category:'difficult'},AT).length,0);
+ assert.deepEqual(today.schedule,scheduleBefore);
+});
+
+test('daily new-word count deduplicates exercise types and ignores practice/import/repeat evidence',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const cards=data.cards.filter(c=>c.entryId===entry.id);
+ recordGrade(data,cards.find(c=>c.kind==='meaning-front').id,'good',AT);
+ recordGrade(data,cards.find(c=>c.kind==='article').id,'good',AT+60000);
+ recordGrade(data,cards.find(c=>c.kind==='plural').id,'good',AT+120000);
+ assert.equal(dailyStats(data,AT+180000).newWordsToday,1);
+
+ const importOnly=addMeaning(data,a,'Nur importiert').entry;
+ assert.equal(dailyStats(data,AT+180000).newWordsToday,1);
+ assert.equal(importOnly.collectionIds.includes(a.id),true);
+
+ const repeated=addMeaning(data,a,'Wiederholt').card;
+ recordGrade(data,repeated.id,'again',AT);
+ assert.equal(dailyStats(data,AT).newWordsToday,1);
+
+ const existing=addMeaning(data,a,'Schon gelernt').card;
+ recordGrade(data,existing.id,'good',AT-DAY);
+ recordGrade(data,existing.id,'good',AT);
+ assert.equal(dailyStats(data,AT).newWordsToday,1);
 });
