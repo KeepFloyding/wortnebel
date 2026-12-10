@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "5.2.0",
+      "title": "Neu in Wortnebel 5.2",
+      "summary": "Wortnebel wurde aktualisiert. Üben ist flexibler und deine Einstellungen werden jetzt automatisch gespeichert.",
+      "notable": true,
+      "changes": [
+        "Tagesstatistik für neu gelernte Wörter.",
+        "Üben mit allen Karten, schwierigen Karten oder Karten in den nächsten 10 Minuten.",
+        "Wörter können direkt aus einer Sammlung hinzugefügt werden.",
+        "Einstellungen werden automatisch gespeichert.",
+        "Routine-Updates werden bei einem sicheren Zeitpunkt automatisch installiert."
+      ]
+    },
+    {
       "version": "5.1.0",
       "title": "Neu in Version 5.1",
       "summary": "Wortnebel erinnert dich jetzt daran, deinen Lernfortschritt regelmäßig zu sichern.",

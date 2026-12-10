@@ -91,3 +91,9 @@
 .schedule-list{max-width:560px}
 .schedule-row{display:flex;justify-content:space-between;gap:14px;padding:5px 0;color:var(--muted);font-size:12px}
 @media(max-width:700px){.word-review-controls .field{width:100%}.schedule-row{align-items:flex-start;flex-direction:column;gap:2px}}
+
+.settings-collapsible{border:1px solid #dbe6d7;border-radius:16px;background:#fff;margin:18px 0;overflow:hidden}
+.settings-collapsible summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:15px 18px;font-weight:800;color:#24483d}
+.settings-collapsible summary::-webkit-details-marker{display:none}
+.settings-collapsible[open] summary span:last-child{transform:rotate(180deg)}
+.settings-collapsible .card{border:0;border-radius:0;margin:0}

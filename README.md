@@ -47,7 +47,7 @@ The repository is published by GitHub Pages. Development is performed on `testin
 
 ## Updates
 
-The existing `/service-worker.js` registration remains in place for compatibility. The app checks for updates on launch, foreground return, reconnection and periodically. A waiting update can be activated from the in-app notification.
+The existing `/service-worker.js` registration remains in place for compatibility. The app checks for updates on launch, foreground return, reconnection and periodically. Routine updates download and wait for a safe point, then install automatically without an approval button. Active exercises and unsaved editing state are not interrupted.
 
 For a future release:
 

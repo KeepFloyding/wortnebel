@@ -12,6 +12,29 @@ This project uses semantic versioning for release identifiers.
 
 ### Fixed
 
+## [5.2.0] - 2026-12-10
+
+### Added
+
+- Daily count of newly learned vocabulary words.
+- Direct vocabulary addition from Sammlungen.
+- Dedicated practice category for cards due within 10 minutes.
+
+### Changed
+
+- Unlimited Üben sessions.
+- Improved practice category selection.
+- Collapsible collection sections in Einstellungen.
+- Automatic settings saving.
+- Automatic installation of routine PWA updates without requiring user approval.
+- Informational version-update notifications.
+
+### Fixed
+
+- Same-day short-interval reviews becoming inaccessible, where applicable.
+- Practice queue limitations.
+- Settings persistence and Save button usability.
+
 ## [5.1.1] - 2026-12-10
 
 ### Fixed

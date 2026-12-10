@@ -1,4 +1,4 @@
-import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
+import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
 import {lookupVocabulary} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
@@ -9,8 +9,8 @@ const $=q=>document.querySelector(q);
 const H=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const now=()=>Date.now();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`r${now()}${Math.random()}`;
-let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
-let waitingWorker=null,updateCheckTimeout=null,updatePromptVisible=false;
+let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false,category:'all'},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+let waitingWorker=null,updateCheckTimeout=null,updatePromptVisible=false,exportInProgress=false,pendingCollectionId=null;
 const STARTER_LISTS=['b1-b2-starter.json','a1-starter.json'];
 const STARTER_LISTS_KEY='wortnebel-starter-lists-v1';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){alert('Lokales Speichern nicht möglich. Bitte eine JSON-Sicherung exportieren. '+e.message);}}
@@ -43,19 +43,23 @@ function acknowledgeRelease(){
  localStorage.setItem(updateAnnouncementKey(APP_VERSION),'1');
  closeDialog();
 }
-function showUpdateNotification(){
- if(updatePromptVisible||isActiveLearningSession())return;
- updatePromptVisible=true;
- openDialog(`<div class="modal-header"><h2 class="h2">Neue Version verfügbar</h2></div><div class="modal-content"><p class="help">Eine neue Version von Wortnebel ist bereit. Deine Wörter und dein Lernfortschritt bleiben erhalten.</p><div class="modal-footer"><button class="btn" data-action="defer-update">Später</button><button class="btn primary" data-action="activate-update">Jetzt aktualisieren</button></div></div>`);
+function safeToApplyUpdate(){
+ return view!=='study'&&!$('#edit-dialog')?.open&&!pendingFullBackup&&!pendingVocabulary&&!exportInProgress&&!isActiveLearningSession();
 }
-function route(next){view=next;session=null;render();window.scrollTo({top:0,behavior:'instant'});if(waitingWorker&&!isActiveLearningSession())showUpdateNotification();}
+function applyWaitingUpdate(){
+ if(!waitingWorker||!safeToApplyUpdate())return;
+ if(sessionStorage.getItem('wortnebel-update-applied')==='1')return;
+ sessionStorage.setItem('wortnebel-update-applied','1');
+ waitingWorker.postMessage({type:'SKIP_WAITING'});
+}
+function route(next){view=next;session=null;render();window.scrollTo({top:0,behavior:'instant'});applyWaitingUpdate();}
 const nav=[['home','⌂','Start'],['words','◈','Wörter'],['collections','▦','Sammlungen'],['settings','⚙','Einstellungen']];
 function navHtml(){return nav.map(([id,ico,label])=>`<button class="nav-item ${view===id?'active':''}" data-action="nav" data-id="${id}"><span class="nav-emoji" aria-hidden="true">${ico}</span><span>${label}</span></button>`).join('');}
 function header(kicker,title,description='',extra=''){return `<header class="topline"><div><div class="eyebrow">${kicker}</div><h1 class="h1">${title}</h1>${description?`<p class="lead">${description}</p>`:''}</div>${extra}</header>`;}
 function typeLabel(kind){return kind==='meaning-front'||kind==='meaning-reverse'?'Bedeutung':kind==='article'?'Artikel':kind==='plural'?'Pluralformen':'Präpositionen';}
 function typeBadge(kind){return `<span class="chip">${typeLabel(kind)}</span>`;}
 function cardCounts(){return {words:data.entries.filter(e=>e.lang==='de').length,english:data.entries.filter(e=>e.lang==='en').length,cards:data.cards.filter(c=>!c.suspended&&!c.archived).length};}
-function filteredCards(type='all',collection='all',hardOnly=false){return data.cards.filter(c=>matchingCard(data,c,{type,collection})&&(!hardOnly||(c.schedule?.difficulty>=7||['hard','again'].includes(c.schedule?.lastGrade))));}
+function filteredCards(type='all',collection='all',category='all',at=now()){return practiceCards(data,{type,collection,category},at);}
 function collectionOptions(value='all'){return `<option value="all">Alle Sammlungen</option>`+data.collections.map(c=>`<option value="${H(c.id)}" ${c.id===value?'selected':''}>${H(c.name)}</option>`).join('');}
 function additionalQueue(kind,options=filter,at=now()){return buildQueue(data,options,at,Math.random,{mode:`additional-${kind}`,batchSize:5});}
 function backupReminderCard(){
@@ -64,7 +68,7 @@ function backupReminderCard(){
  const text=status.daysSinceExport?`Du hast seit ${status.daysSinceExport} Tagen keinen Backup-Export erstellt. Sicher deine Wörter und deinen Lernfortschritt, damit sie bei einem Gerätewechsel oder Datenverlust nicht verloren gehen.`:'Sichere deine Wörter und deinen Lernfortschritt regelmäßig.';
  const last=status.meta.lastExportAt?`Letzter Backup-Export: ${formatRelativeDays(status.daysSinceExport)}`:'Letzter Backup-Export: Noch keiner erstellt';
  const activity=status.reviewCountSinceExport>0?`<p class="help">Seitdem gelernt: ${status.reviewCountSinceExport} Übungen</p>`:'';
- return `<section class="card backup-reminder" aria-label="Backup-Erinnerung"><h2 class="h2">Zeit für ein Backup?</h2><p class="help">${text}</p><p class="tiny soft">${last}</p>${activity}<div class="row wrap"><button class="btn" data-action="dismiss-backup-reminder">Später</button><button class="btn primary" data-action="export">Backup erstellen</button></div></section>`;
+ return `<section class="card backup-reminder" aria-label="Backup-Erinnerung"><h2 class="h2">Zeit für ein Backup?</h2><p class="help">${text}</p><p class="tiny soft">${last}</p>${activity}<div class="row wrap"><button class="btn" data-action="dismiss-backup-reminder">Später</button><button class="btn primary" data-action="export">Backup erstellen</button></div> </section></details>`;
 }
 function homeView(){
  const at=now(),s=dailyStats(data,at,filter),queue=buildQueue(data,filter,at);
@@ -83,16 +87,17 @@ function homeView(){
   <div class="stat"><span class="stat-num">${s.totalDue}</span><div class="stat-name">Karten fällig</div></div>
   <div class="stat"><span class="stat-num">${fresh}</span><div class="stat-name">Neue Übungen möglich</div></div>
   <div class="stat"><span class="stat-num">${completed}<span style="font-size:19px;color:#9bad9c">/${max}</span></span><div class="stat-name">Heute gelernt</div></div>
+  <div class="stat"><span class="stat-num">${s.newWordsToday}</span><div class="stat-name">Heute neu gelernt</div></div>
  </section>
  ${targetReached?'<p class="help" style="margin:12px 0 0">Super! Du hast dein Tagesziel erreicht.</p>':''}
  <div style="height:18px"></div>
- <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${H(title)}</h2><p>${H(message)}</p>${dueNotice}<div class="hero-buttons">${showContinue?'<button class="btn light big" data-action="continue-learning">Weiterlernen <span aria-hidden="true">→</span></button>':`<button class="btn light big" data-action="start-review" ${queue.length?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button>`}<button class="btn light big" data-action="start-practice" ${filteredCards('all',filter.collection,false).length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
+ <section class="hero"><div><div class="eyebrow">HEUTE LERNEN</div><h2>${H(title)}</h2><p>${H(message)}</p>${dueNotice}<div class="hero-buttons">${showContinue?'<button class="btn light big" data-action="continue-learning">Weiterlernen <span aria-hidden="true">→</span></button>':`<button class="btn light big" data-action="start-review" ${queue.length?'':'disabled'}>Jetzt lernen <span aria-hidden="true">→</span></button>`}<button class="btn light big" data-action="start-practice" ${filteredCards('all',filter.collection,'all').length?'':'disabled'}>∞ Üben</button></div></div><div class="hero-mist" aria-hidden="true"><span></span><span></span><span></span></div></section>
  ${backupReminderCard()}
  <div class="section-heading"><h2 class="section-title">Lernen eingrenzen</h2><span class="soft tiny">Optional</span></div>
  <div class="filter-card"><div class="filters">
   <div class="field"><label for="filter-type">Übungstyp</label><select class="select" id="filter-type"><option value="all">Alle Übungstypen</option><option value="meaning" ${filter.type==='meaning'?'selected':''}>Bedeutungen</option><option value="article" ${filter.type==='article'?'selected':''}>Artikel</option><option value="prep" ${filter.type==='prep'?'selected':''}>Präpositionen</option><option value="plural" ${filter.type==='plural'?'selected':''}>Pluralformen</option></select></div>
   <div class="field"><label for="filter-collection">Sammlung</label><select class="select" id="filter-collection">${collectionOptions(filter.collection)}</select></div>
- </div><label class="checkline"><input type="checkbox" id="filter-hard" ${filter.hardOnly?'checked':''}> Nur schwierige Karten (für Üben)</label><p class="help" style="margin-bottom:0">Lernen plant fällige Karten. Üben ist unbegrenzt und verändert deinen Lernstand nicht.</p></div>
+ </div><p class="help" style="margin-bottom:0">Lernen plant fällige Karten. Üben bietet drei unabhängige Kategorien und verändert deinen Lernstand nicht.</p></div>
  <div class="section-heading"><h2 class="section-title">Dein Wortschatz</h2><button class="btn sm" data-action="new-entry">+ Neues Wort</button></div>
  <section class="grid"><div class="stat"><span class="stat-num">${cardCounts().words}</span><div class="stat-name">Deutsche Wörter</div></div><div class="stat"><span class="stat-num">${cardCounts().cards}</span><div class="stat-name">Aktive Übungen</div></div><div class="stat"><span class="stat-num">${data.collections.length}</span><div class="stat-name">Sammlungen</div></div></section>
  ${data.entries.length===0?`<div class="card" style="margin-top:22px"><div class="empty"><strong>Dein Wortgarten ist noch leer.</strong>Füge ein Wort hinzu oder importiere deine alte Sicherung.<p><button class="btn primary" data-action="new-entry">Erstes Wort hinzufügen</button></p></div></div>`:''}
@@ -130,7 +135,7 @@ function wordsView(){return header('DEIN WORTSCHATZ','Wörter','Ein Wort, viele 
 function collectionsView(){return header('ORDNUNG FÜR DEIN WISSEN','Sammlungen','Thematische Listen – ohne doppelte Karten.',`<button class="btn primary" data-action="new-collection">+ Sammlung</button>`)+`
  <div class="card">${data.collections.length?data.collections.map(c=>{
   const count=data.entries.filter(e=>e.collectionIds.includes(c.id)).length;
-  return `<div class="list-row"><div class="grow"><div class="item-title">${H(c.name)}</div><div class="item-sub">${count} Wörter · Eine Karte, ein Lernstand</div></div><div class="item-actions"><button class="btn sm" data-action="review-collection" data-id="${H(c.id)}">Lernen</button><button class="icon-btn" data-action="edit-collection" data-id="${H(c.id)}" aria-label="Sammlung bearbeiten">✎</button></div></div>`;
+  return `<div class="list-row"><div class="grow"><div class="item-title">${H(c.name)}</div><div class="item-sub">${count} Wörter · Eine Karte, ein Lernstand</div></div><div class="item-actions"><button class="btn sm" data-action="add-word-collection" data-id="${H(c.id)}">+ Wort hinzufügen</button><button class="btn sm" data-action="review-collection" data-id="${H(c.id)}">Lernen</button><button class="icon-btn" data-action="edit-collection" data-id="${H(c.id)}" aria-label="Sammlung bearbeiten">✎</button></div></div>`;
  }).join(''):'<div class="empty"><strong>Noch keine Sammlungen.</strong>Du kannst alle Wörter auch ohne Sammlungen lernen.</div>'}</div>
  <p class="help" style="margin-top:18px">Eine Sammlung ist nur ein Filter. Löscht du eine Sammlung, bleiben alle darin enthaltenen Wörter erhalten.</p>`;}
 function settingInput(id,label,help,value,min,max,step=1){return `<div class="setting-row"><div><h3>${label}</h3><p>${help}</p></div><input class="input" id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${H(value)}" aria-label="${label}"></div>`;}
@@ -150,9 +155,8 @@ function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS',
  ${settingInput('set-newDaily','Neue Übungen pro Tag','Wie viele neue Übungen möchtest du täglich beginnen?',s.newDaily??10,0,300)}
  ${settingInput('set-maxInterval','Größter Abstand (Tage)','Die maximale Zeit bis zur nächsten Wiederholung.',s.maxInterval,30,36500)}
  ${settingInput('set-resetHour','Tageswechsel (Uhrzeit)','Standard: 04:00 Uhr in deiner lokalen Zeitzone.',s.resetHour,0,23)}
- <button class="btn primary" data-action="save-settings" style="margin-top:22px">Einstellungen speichern</button>
  </section>
- <div class="section-heading"><h2 class="section-title">Lernplan</h2></div>
+ <details class="settings-collapsible"><summary><span>Sammlungen (${data.collections.length})</span><span aria-hidden="true">▾</span></summary>
  <section class="card"><p class="help">Wähle deine Sammlungen, Übungstypen und deren Gewichtung. Die angezeigten Prozentwerte sind ungefähr und gelten nur für neue Übungen. Fällige Wiederholungen haben immer Vorrang.</p>
  ${(()=>{
   ensureLearningPlan(data);
@@ -221,7 +225,8 @@ function studyView(){
  const practice=session.mode==='practice',index=session.index,total=session.queue.length;
  const scheduler=c.schedule||emptySchedule(),labels=practice?null:previewIntervals(scheduler,data.settings);
  const moreDetails=`<details class="more-info"><summary>Mehr Informationen</summary><div class="tiny soft">${e.article?`Artikel: ${H(e.article)}<br>`:''}${e.plural?`Plural: ${H(e.plural)}<br>`:''}${e.translation?`Englisch: ${H(e.translation)}<br>`:''}${e.meaning?`Bedeutung: ${H(e.meaning)}<br>`:''}${e.synonyms?`Synonyme: ${H(e.synonyms)}<br>`:''}${e.antonyms?`Antonyme: ${H(e.antonyms)}<br>`:''}</div></details>`;
- return `<section class="review-container"><div class="topline" style="margin-bottom:13px"><div><div class="eyebrow">${practice?'FREIES ÜBEN · ':''}${H(typeLabel(c.kind))}</div><div class="soft tiny" style="margin-top:6px">Karte ${index+1} von ${total}${!practice&&scheduler.reps===0?' · Neu':''}</div></div><button class="btn sm" data-action="stop-review">✕ Beenden</button></div>
+ const categoryLabel=session?.filter?.category==='difficult'?'Schwierige Karten':session?.filter?.category==='soon'? 'In den nächsten 10 Minuten':'Alle Karten';
+ return `<section class="review-container"><div class="topline" style="margin-bottom:13px"><div><div class="eyebrow">${practice?'FREIES ÜBEN · '+H(categoryLabel)+' · ':''}${H(typeLabel(c.kind))}</div><div class="soft tiny" style="margin-top:6px">Karte ${index+1} von ${total}${!practice&&scheduler.reps===0?' · Neu':''}</div></div><button class="btn sm" data-action="stop-review">✕ Beenden</button></div>
  ${practice?'<div class="notice practice-notice">∞ Unbegrenzt üben – dein FSRS-Lernstand bleibt unverändert.</div>':''}
  <div class="progress" style="margin-bottom:25px"><div style="width:${Math.round(index/Math.max(1,total)*100)}%"></div></div>
  <div class="review-card"><div class="review-type">${c.kind==='article'?'Welcher Artikel?':c.kind==='plural'?'Wie lautet der Plural?':c.kind==='prep'?'Präposition und Kasus?':'Was bedeutet das?'}</div><div class="review-term">${H(prompt)}</div>${hint?`<div class="review-explain">${H(hint)}</div>`:''}
@@ -259,34 +264,34 @@ function openPracticeSetup(){
  openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
  <div class="modal-content">
   <p class="help">Übe beliebig oft – ohne Tageslimit und ohne Änderung deines FSRS-Lernstands.</p>
+  <div class="field"><label for="practice-category">Kategorie</label><select class="select" id="practice-category"><option value="all" selected>Alle Karten</option><option value="difficult">Schwierige Karten</option><option value="soon">In den nächsten 10 Minuten</option></select></div>
   <div class="field"><label for="practice-type">Übungstyp</label><select class="select" id="practice-type">
    <option value="meaning" selected>Bedeutungen</option><option value="all">Alle Übungstypen</option>
    <option value="article">Artikel</option><option value="prep">Präpositionen</option><option value="plural">Pluralformen</option>
   </select></div>
   <div class="field" style="margin-top:14px"><label for="practice-collection">Sammlung</label><select class="select" id="practice-collection">${collectionOptions(filter.collection)}</select></div>
-  <label class="checkline" style="margin-top:14px"><input type="checkbox" id="practice-hard" ${filter.hardOnly?'checked':''}> Nur schwierige Karten</label>
   <div id="practice-available" role="status" aria-live="polite"></div>
   <div class="modal-footer"><button class="btn" data-action="close-dialog">Abbrechen</button><button class="btn primary" id="practice-go" data-action="confirm-practice">Üben starten</button></div>
  </div>`);
  updatePracticeAvailability();
 }
-function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'meaning',collection:$('#practice-collection')?.value||'all',hardOnly:$('#practice-hard')?.checked||false};}
+function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'meaning',collection:$('#practice-collection')?.value||'all',category:$('#practice-category')?.value||'all'};}
 function updatePracticeAvailability(){
  if(!$('#practice-available'))return;
- const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.hardOnly).length;
+ const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.category).length;
  const unavailable=options.type==='prep'&&!filteredCards('prep',options.collection,false).length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.':'Keine passenden Übungen verfügbar. Füge neue Wörter hinzu oder passe die Filter an.';
  $('#practice-available').innerHTML=count?`<p class="help">${count} passende Übungen verfügbar.</p>`:`<div class="notice">${unavailable}<br><button class="btn sm" data-action="practice-open-words" style="margin-top:10px">Wörter öffnen</button></div>`;
  $('#practice-go').disabled=!count;
 }
 function startPractice(options=selectedPracticeFilter()){
- const cards=shuffle(filteredCards(options.type,options.collection,options.hardOnly));
+ const cards=shuffle(filteredCards(options.type,options.collection,options.category));
  if(!cards.length){updatePracticeAvailability();return;}
  closeDialog();session={mode:'practice',queue:cards.map(c=>c.id),index:0,filter:{...options},revealed:false,done:0,newDone:0};view='study';render();
 }
 function nextPractice(){if(!session||session.mode!=='practice')return;
  const prior=session.queue[session.index];session.done++;session.index++;
  if(session.index>=session.queue.length){
-  const cards=shuffle(filteredCards(session.filter.type,session.filter.collection,session.filter.hardOnly));
+  const cards=shuffle(filteredCards(session.filter.type,session.filter.collection,session.filter.category));
   if(!cards.length){route('home');return;}
   if(cards.length>1&&cards[0].id===prior){const first=cards.shift();cards.push(first);}
   session.queue=cards.map(c=>c.id);session.index=0;
@@ -295,6 +300,7 @@ function nextPractice(){if(!session||session.mode!=='practice')return;
 }
 function download(name,text,mime='application/json'){const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);}
 async function exportBackup(){
+ exportInProgress=true;
  const now=new Date();
  const backup=createFullBackup(data,APP_VERSION,now);
  const text=JSON.stringify(backup,null,2);
@@ -306,25 +312,26 @@ async function exportBackup(){
    const writable=await handle.createWritable();await writable.write(blob);await writable.close();toast('Sicherung gespeichert.');
     markBackupExported(data.settings, (data.reviewLog||[]).filter(log=>typeof log.cardId==='string').length, Date.now(), ensureBackupReminderMetadata(data.settings).revision);
     persist();
-   return;
-  }catch(ex){if(ex?.name==='AbortError')return;}
+   exportInProgress=false;return;
+  }catch(ex){exportInProgress=false;if(ex?.name==='AbortError')return;}
  }
  const file=new File([blob],filename,{type:'application/json'});
  if(navigator.share&&navigator.canShare?.({files:[file]})){
-  try{await navigator.share({files:[file],title:'Wortnebel-Sicherung'});markBackupExported(data.settings,(data.reviewLog||[]).filter(log=>typeof log.cardId==='string').length,Date.now(),ensureBackupReminderMetadata(data.settings).revision);persist();toast('Sicherung geteilt.');return;}
-  catch(ex){if(ex?.name==='AbortError')return;}
+  try{await navigator.share({files:[file],title:'Wortnebel-Sicherung'});markBackupExported(data.settings,(data.reviewLog||[]).filter(log=>typeof log.cardId==='string').length,Date.now(),ensureBackupReminderMetadata(data.settings).revision);persist();toast('Sicherung geteilt.');exportInProgress=false;return;}
+  catch(ex){exportInProgress=false;if(ex?.name==='AbortError')return;}
  }
  download(filename,text);
  markBackupExported(data.settings,(data.reviewLog||[]).filter(log=>typeof log.cardId==='string').length,Date.now(),ensureBackupReminderMetadata(data.settings).revision);
  persist();
  toast('Sicherung heruntergeladen.');
+ exportInProgress=false;
 }
 function openDialog(body){$('#dialog-body').innerHTML=body;$('#edit-dialog').showModal();}
-function closeDialog(){clearTimeout(lookupTimer);lookupCounter++;pendingFullBackup=null;$('#edit-dialog').close();editing=null;}
+function closeDialog(){clearTimeout(lookupTimer);lookupCounter++;pendingFullBackup=null;pendingCollectionId=null;$('#edit-dialog').close();editing=null;}
 function field(name,label,value='',opts={}){const id='edit-'+name;const type=opts.type||'text';return `<div class="field"><label for="${id}">${label}</label>${opts.multiline?`<textarea class="textarea" id="${id}" ${opts.rows?`rows="${opts.rows}"`:''} placeholder="${H(opts.placeholder||'')}">${H(value)}</textarea>`:`<input class="input" id="${id}" type="${type}" value="${H(value)}" placeholder="${H(opts.placeholder||'')}" ${opts.required?'required':''}>`}</div>`;}
-function entryDialog(id=null){const e=id?data.entries.find(x=>x.id===id):null;editing=e?.id||'new';
+function entryDialog(id=null,preselectedCollectionId=null){const e=id?data.entries.find(x=>x.id===id):null;editing=e?.id||'new';
  const relations=(e?.relations||[]).map(r=>`${r.preposition} + ${r.case==='Dativ'?'Dat.':'Akk.'} | ${r.context||''} | ${r.example||''}`).join('\n');
- const cols=data.collections.map(c=>`<label class="checkline"><input type="checkbox" name="entry-collection" value="${H(c.id)}" ${(e?.collectionIds||[]).includes(c.id)?'checked':''}> ${H(c.name)}</label>`).join('');
+ const cols=data.collections.map(c=>`<label class="checkline"><input type="checkbox" name="entry-collection" value="${H(c.id)}" ${(e?.collectionIds||[]) .includes(c.id)||( !e&&(preselectedCollectionId?preselectedCollectionId===c.id:pendingCollectionId===c.id))?'checked':''}> ${H(c.name)}</label>`).join('');
  const body=`<div class="modal-header"><h2 class="h2">${e?'Wort bearbeiten':'Neues Wort hinzufügen'}</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
  <form id="entry-form" class="modal-content"><div class="modal-grid">${field('lemma','Wort / Grundform',e?.lemma||'',{required:true,placeholder:'z. B. die Entscheidung'})}<div class="field"><label for="edit-pos">Wortart</label><select class="select" id="edit-pos"><option value="">Bitte auswählen</option>${[['noun','Nomen'],['verb','Verb'],['adjective','Adjektiv'],['adverb','Adverb'],['other','Andere']].map(([id,label])=>`<option value="${id}" ${e?.pos===id?'selected':''}>${label}</option>`).join('')}</select></div></div>
  <div class="row wrap" style="margin:13px 0"><button type="button" class="btn sm" data-action="lookup">✦ Felder automatisch ergänzen</button><span class="soft tiny" id="lookup-status">Wörterbuchvorschläge bitte prüfen.</span></div>
@@ -360,7 +367,20 @@ function saveEntry(form){const existing=editing!=='new'?data.entries.find(x=>x.i
  let relations;try{relations=parseRelations([val('relations'),implicitRel].filter(Boolean).join('\n'),existing?.relations||[]);}catch(ex){alert(ex.message);return false;}
  const pluralForms=parsePluralForms(val('plural'));const pluralStatus=val('pluralStatus');
  const entry={lemma,pos,article,plural:pluralForms[0]||'',pluralForms,pluralStatus,pluralVerified:pluralStatus==='verified'&&pluralForms.length>0,pluralSource:$('#edit-plural')?.dataset.source||(existing?.pluralSource||'Vom Nutzer bestätigt'),pluralCheckedAt:pluralStatus==='verified'&&pluralForms.length?Date.now():0,meaning:val('meaning'),translation:val('translation'),example:val('example'),synonyms:val('synonyms'),antonyms:val('antonyms'),source:val('source'),relations,lang:existing?.lang||'de',collectionIds:Array.from(document.querySelectorAll('input[name="entry-collection"]:checked')).map(x=>x.value)};
- try{if(existing){updateEntry(data,existing.id,entry);}else addEntry(data,entry);persist();closeDialog();render();toast(existing?'Wort aktualisiert.':'Wort und passende Übungen angelegt.');return true;}catch(ex){alert(ex.message);return false;}
+ try{
+  if(existing){updateEntry(data,existing.id,entry);}
+  else{
+   const globalMatch=data.entries.find(x=>x.lang==='de'&&normalizeLemma(x.lemma).toLocaleLowerCase('de-DE')===normalizeLemma(lemma).toLocaleLowerCase('de-DE'));
+   if(globalMatch){
+    const assign=confirm(`„${globalMatch.lemma}“ existiert bereits. Soll dieses Wort der gewählten Sammlung hinzugefügt werden?`);
+    if(!assign)return false;
+    globalMatch.collectionIds=[...new Set([...(globalMatch.collectionIds||[]),...(entry.collectionIds||[])])];
+    syncCards(data);
+    markMeaningfulChange(data.settings);
+   }else addEntry(data,entry);
+  }
+  persist();closeDialog();pendingCollectionId=null;render();toast(existing?'Wort aktualisiert.': 'Wort gespeichert oder der Sammlung zugeordnet.');return true;
+ }catch(ex){alert(ex.message);return false;}
 }
 async function lookupForm(){const word=$('#edit-lemma')?.value?.trim();if(!word)return;
  const status=$('#lookup-status');if(!data.settings.lookupConsent){status.textContent='Online-Suche aus; lokale Einträge werden geprüft.';}
@@ -425,16 +445,40 @@ function updateLearningPlanPercentages(){
  }
  for(const percent of document.querySelectorAll('.learning-plan-percent'))if(!enabled.some(input=>input.dataset.collection===percent.dataset.percentFor))percent.textContent='0 %';
 }
-function saveSettings(){const get=(id,min,max)=>Math.max(min,Math.min(max,+$('#'+id).value||0));const s=data.settings;
- s.retention=get('set-retention',80,95)/100;s.maxDaily=get('set-maxDaily',5,300);s.newDaily=get('set-newDaily',0,300);s.maxInterval=get('set-maxInterval',30,36500);s.resetHour=get('set-resetHour',0,23);
+function saveSettingNumber(id,key,min,max,divisor=1){
+ const input=$('#'+id);if(!input)return;
+ const raw=input.value.trim();const number=Number(raw);
+ const valid=raw!==''&&Number.isFinite(number)&&number>=min&&number<=max;
+ if(!valid){
+  const current=divisor===100?Math.round(data.settings[key]*100):data.settings[key];
+  input.value=String(current);
+  alert(`Ungültiger Wert. Erlaubt sind ${min} bis ${max}.`);
+  return;
+ }
+ data.settings[key]=number/divisor;
+ persist();
+}
+function saveLearningPlan(){
  ensureLearningPlan(data);
  for(const collection of data.collections){
   const enabled=Array.from(document.querySelectorAll('.learning-plan-enabled')).find(input=>input.dataset.collection===collection.id)?.checked!==false;
   const types=Array.from(document.querySelectorAll('.learning-plan-type:checked')).filter(input=>input.dataset.collection===collection.id).map(input=>input.value);
-  if(enabled&&types.length===0){alert(`Bei „${collection.name}“ muss mindestens ein Übungstyp gewählt sein.`);return;}
-  s.learningPlan.collections[collection.id]={enabled,types,weight:get(`learn-weight-${collection.id}`,0,100)};
+  if(enabled&&types.length===0){
+   const first=Array.from(document.querySelectorAll(`.learning-plan-type[data-collection="${collection.id}"]`)).find(input=>!input.disabled);
+   if(first){first.checked=true;types.push(first.value);}
+   else{alert(`Bei „${collection.name}“ ist kein gültiger Übungstyp verfügbar.`);return;}
+  }
+  const weightInput=$('#learn-weight-'+collection.id);
+  const weight=weightInput?Number(weightInput.value):100;
+  if(!Number.isFinite(weight)||weight<0||weight>100){
+   if(weightInput)weightInput.value=String(data.settings.learningPlan.collections[collection.id]?.weight??100);
+   alert('Die Gewichtung muss zwischen 0 und 100 liegen.');
+   return;
+  }
+  data.settings.learningPlan.collections[collection.id]={enabled,types,weight};
  }
- persist();toast('Lernrhythmus gespeichert.');render();}
+ persist();
+}
 async function loadTextAsset(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Datei konnte nicht geladen werden: '+url);return r.text();}
 async function loadStarterList(filename){return JSON.parse(await loadTextAsset(`./data/${filename}`));}
 async function addStarterVocabulary(){
@@ -460,6 +504,7 @@ function finishVocabularyImport(mode){if(!pendingVocabulary)return;
 function handler(event){const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
  if(action==='nav'){route(id);return;}
  if(action==='new-entry'){entryDialog();return;}
+ if(action==='add-word-collection'){pendingCollectionId=id;entryDialog(null,id);return;}
  if(action==='edit-entry'){entryDialog(id);return;}
  if(action==='close-dialog'){closeDialog();return;}
  if(action==='lookup'){lookupForm();return;}
@@ -496,11 +541,7 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
  if(action==='acknowledge-release'){acknowledgeRelease();return;}
  if(action==='defer-update'){updatePromptVisible=false;closeDialog();return;}
  if(action==='activate-update'){
-  if(isActiveLearningSession()){toast('Aktualisierung wartet, bis du die Übungsrunde beendet hast.');return;}
-  if(waitingWorker){
-   closeDialog();
-   waitingWorker.postMessage({type:'SKIP_WAITING'});
-  }
+  applyWaitingUpdate();
   return;
  }
  if(action==='export'){exportBackup();return;}
@@ -517,12 +558,17 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
 document.addEventListener('click',handler);
 document.addEventListener('submit',event=>{if(event.target.id==='entry-form'){event.preventDefault();saveEntry(event.target);}else if(event.target.id==='collection-form'){event.preventDefault();saveCollection();}});
 document.addEventListener('change',event=>{
+ if(event.target.id==='set-retention')saveSettingNumber('set-retention','retention',80,95,100);
+ if(event.target.id==='set-maxDaily')saveSettingNumber('set-maxDaily','maxDaily',5,300);
+ if(event.target.id==='set-newDaily')saveSettingNumber('set-newDaily','newDaily',0,300);
+ if(event.target.id==='set-maxInterval')saveSettingNumber('set-maxInterval','maxInterval',30,36500);
+ if(event.target.id==='set-resetHour')saveSettingNumber('set-resetHour','resetHour',0,23);
+ if(event.target.classList?.contains('learning-plan-enabled')||event.target.classList?.contains('learning-plan-type')||event.target.id?.startsWith('learn-weight-'))saveLearningPlan();
  if(event.target.id==='filter-type'){filter.type=event.target.value;render();}
  if(event.target.id==='filter-collection'){filter.collection=event.target.value;render();}
  if(event.target.classList?.contains('learning-plan-enabled')||event.target.classList?.contains('learning-plan-weight'))updateLearningPlanPercentages();
  if(event.target.id?.startsWith('learn-weight-'))updateLearningPlanPercentages();
- if(event.target.id==='filter-hard'){filter.hardOnly=event.target.checked;render();}
- if(['practice-type','practice-collection','practice-hard'].includes(event.target.id))updatePracticeAvailability();
+ if(['practice-category','practice-type','practice-collection'].includes(event.target.id))updatePracticeAvailability();
  if(event.target.id==='word-pos'){wordType=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='word-col'){collectionFilter=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='word-status'){wordStatus=event.target.value;$('#word-list').innerHTML=wordList();}
@@ -554,26 +600,27 @@ async function setupUpdateSystem(){
  if(!('serviceWorker' in navigator)||location.protocol==='file:')return;
  try{
   const registration=await navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'});
-  if(registration.waiting){waitingWorker=registration.waiting;setTimeout(()=>{if(!isActiveLearningSession())showUpdateNotification();},600);}
+  if(registration.waiting){waitingWorker=registration.waiting;setTimeout(applyWaitingUpdate,600);}
   registration.addEventListener('updatefound',()=>{
    const worker=registration.installing;
    if(!worker)return;
    worker.addEventListener('statechange',()=>{
     if(worker.state==='installed'&&navigator.serviceWorker.controller){
      waitingWorker=worker;
-     if(!isActiveLearningSession())showUpdateNotification();
+     setTimeout(applyWaitingUpdate,600);
     }
    });
   });
   const check=async()=>{try{await registration.update();}catch(e){console.warn('Wortnebel Updateprüfung',e);}};
   check();
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){check();applyWaitingUpdate();}});
   window.addEventListener('online',check);
   updateCheckTimeout=setInterval(check,30*60*1000);
  }catch(e){console.warn('Wortnebel Service Worker',e);}
 }
 
 sessionStorage.removeItem('wortnebel-reload-once');
+sessionStorage.removeItem('wortnebel-update-applied');
 navigator.serviceWorker?.addEventListener('controllerchange',()=>{
  if(sessionStorage.getItem('wortnebel-reload-once')==='1')return;
  sessionStorage.setItem('wortnebel-reload-once','1');
