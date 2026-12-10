@@ -261,6 +261,24 @@ export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id
  if(filter.collection&&filter.collection!=='all'&&!(e.collectionIds||[]).includes(filter.collection))return false;
  return true;
 }
+export function earlyTenMinuteCards(data,filter={},at=Date.now(),excludeCardId=null){
+ const latestByCard=new Map();
+ for(const log of [...(data.reviewLog||[])].sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0))){
+  if(typeof log.cardId==='string')latestByCard.set(log.cardId,log);
+ }
+ const eligible=[];
+ for(const [cardId,log] of latestByCard){
+  if(cardId===excludeCardId)continue;
+  const explicit=log.tenMinutes===true||log.tenMinute===true||log.rating==='ten-minutes'||log.rating==='ten-minute'||log.action==='10-minutes'||log.action==='10-minute'||log.button==='10 Min.'||log.button==='10 Min';
+  if(!explicit||log.grade!=='again')continue;
+  const card=data.cards.find(c=>c.id===cardId);
+  if(!card||card.id===excludeCardId||!matchingCard(data,card,filter))continue;
+  const dueAt=Number(card.schedule?.dueAt);
+  if(!Number.isFinite(dueAt)||dueAt<=at||dueAt>at+10*60000)continue;
+  eligible.push(card);
+ }
+ return eligible.sort((a,b)=>Number(a.schedule.dueAt)-Number(b.schedule.dueAt));
+}
 export function practiceCards(data,filter={},at=Date.now()){
  const base=data.cards.filter(c=>matchingCard(data,c,filter));
  const category=filter.category||'all';
@@ -399,6 +417,15 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
  for(const c of mode==='additional-reviews'?reviewCandidates:spaceSiblings(reviewCandidates,rng)){
   if(mode==='daily'&&capacity<=0)break;
   due.push(c);if(mode==='daily')capacity--;
+ }
+ if(due.length===0&&(mode==='daily'||mode==='additional-reviews')){
+  const early=earlyTenMinuteCards(data,filter,at,options.excludeCardId);
+  let candidates=early;
+  if(!options.excludeCardId){
+   const latest=(data.reviewLog||[]).filter(log=>typeof log.cardId==='string').sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0))[0];
+   if(latest?.cardId)candidates=candidates.filter(card=>card.id!==latest.cardId);
+  }
+  for(const c of candidates)if(!due.some(item=>item.id===c.id))due.push(c);
  }
  if(mode==='additional-reviews')capacity=0;
  if(mode==='additional-new')capacity=batchSize;

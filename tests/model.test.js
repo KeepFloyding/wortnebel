@@ -158,6 +158,24 @@ test('additional reviews add cards when their short interval becomes due',()=>{
  assert.equal(queue.every(card=>card.schedule.reps>0),true);
 });
 
+test('due cards take priority and 10-minute cards become available early only after ordinary due cards are empty',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const at=new Date(2026,10,29,9,0).getTime();
+ const tenCard=addMeaning(data,a,'Zehn Min früh').card;
+ setReviewed(tenCard,at-DAY);
+ recordGrade(data,tenCard.id,'again',at);
+ const dueCard=addMeaning(data,a,'Noch fällig').card;
+ setReviewed(dueCard,at-DAY);
+ const dueQueue=buildQueue(data,{collection:a.id},at+4*60000,()=>0,{mode:'additional-reviews'});
+ assert.deepEqual(dueQueue.map(card=>card.id),[dueCard.id]);
+ recordGrade(data,dueCard.id,'good',at+4*60000);
+ const earlyQueue=buildQueue(data,{collection:a.id},at+4*60000,()=>0,{mode:'additional-reviews'});
+ assert.equal(earlyQueue.some(card=>card.id===tenCard.id),true);
+ recordGrade(data,tenCard.id,'good',at+5*60000);
+ const removedQueue=buildQueue(data,{collection:a.id},at+5*60000,()=>0,{mode:'additional-reviews'});
+ assert.equal(removedQueue.some(card=>card.id===tenCard.id),false);
+});
+
 test('short-interval reviews become due on time, survive reloads, and count once daily',()=>{
  const {data,a}=setup({maxDaily:1});
  const at=new Date(2026,10,29,9,0).getTime();

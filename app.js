@@ -1,4 +1,4 @@
-import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
+import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,earlyTenMinuteCards,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
 import {lookupVocabulary} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
@@ -262,15 +262,25 @@ function startAdditionalLearning(kind){
  closeDialog();session={mode:'learn',queue:queue.map(c=>c.id),index:0,filter:options,revealed:false,done:0,newDone:0,extra:true};view='study';render();
 }
 function refreshAdditionalReviewQueue(){
- if(!session?.extra)return;
  const at=now();
- const due=additionalQueue('reviews',session.filter,at);
- const present=new Set(session.queue.slice(session.index));
- for(const card of due)if(!present.has(card.id)&&card.schedule?.dueAt<=at)session.queue.push(card.id);
+ if(!session||session.mode!=='learn')return;
+ const ordinary=buildQueue(data,session.filter,at,Math.random,{mode:'additional-reviews',excludeCardId:session.lastGradedCardId});
+ const early=earlyTenMinuteCards(data,session.filter,at,session.lastGradedCardId);
+ const pending=session.queue.slice(session.index).filter(cardId=>{
+  const card=data.cards.find(c=>c.id===cardId);
+  return card?.schedule?.dueAt<=at||early.some(item=>item.id===cardId);
+ });
+ const queueIds=[...new Set([
+  ...ordinary.map(card=>card.id),
+  ...pending,
+  ...early.map(card=>card.id)
+ ])];
+ session.queue=queueIds;
+ session.index=0;
 }
 function grade(grade){if(!session||session.mode==='practice'||!session.revealed||session.busy)return;session.busy=true;
  try{const c=data.cards.find(c=>c.id===session.queue[session.index]);if(!c)return;
- const result=recordGrade(data,c.id,grade,now());session.done++;if(result.wasNew)session.newDone++;session.index++;session.revealed=false;refreshAdditionalReviewQueue();persist();render();}finally{session.busy=false;}}
+ const result=recordGrade(data,c.id,grade,now());session.done++;if(result.wasNew)session.newDone++;session.lastGradedCardId=c.id;session.index++;session.revealed=false;refreshAdditionalReviewQueue();persist();render();}finally{session.busy=false;}}
 /** Separate free-practice setup: meaning is the default, regardless of scheduled Lernen filters. */
 function openPracticeSetup(){
  openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
