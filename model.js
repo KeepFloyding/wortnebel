@@ -327,7 +327,7 @@ export function dailyStats(data,at=Date.now(),filter={}) {
  }
  const eligible=data.cards.filter(c=>matchingCard(data,c,filter));
  const allDue=eligible.filter(c=>c.schedule?.reps>0&&c.schedule.dueAt<=at);
- const due=allDue.filter(c=>!graded.has(c.id));
+ const due=allDue;
  const fresh=eligible.filter(c=>c.schedule?.reps===0&&c.schedule.dueAt<=at&&!graded.has(c.id));
  const reviewRemaining=Math.max(0,(data.settings.maxDaily??30)-graded.size);
  const newRemaining=Math.max(0,(data.settings.newDaily??10)-introduced.size);

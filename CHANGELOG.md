@@ -12,6 +12,12 @@ This project uses semantic versioning for release identifiers.
 
 ### Fixed
 
+## [5.1.1] - 2026-12-10
+
+### Fixed
+
+- Due short-interval FSRS reviews are no longer hidden after a card was reviewed earlier the same day.
+
 ## [5.1.0] - 2026-12-05
 
 ### Added

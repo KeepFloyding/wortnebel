@@ -123,6 +123,40 @@ test('additional reviews include due cards, exclude future cards, and respect co
  assert.ok(queue.every(card=>card.schedule.dueAt<=AT));
 });
 
+test('short-interval reviews become due on time, survive reloads, and count once daily',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const at=new Date(2026,10,29,9,0).getTime();
+ const {card}=addMeaning(data,a,'Kurzintervall');
+ setReviewed(card,at-DAY);
+
+ recordGrade(data,card.id,'again',at);
+ assert.equal(card.schedule.dueAt,at+10*60*1000);
+ assert.equal(dailyStats(data,at).reviewedToday,1);
+
+ const restored=readData(JSON.parse(JSON.stringify(data)));
+ const restoredCard=restored.cards.find(item=>item.id===card.id);
+ assert.equal(buildQueue(restored,{},at+5*60*1000).some(item=>item.id===card.id),false);
+ assert.equal(buildQueue(restored,{},at+5*60*1000,()=>0,{mode:'additional-reviews'}).length,0);
+
+ const dueAt=at+10*60*1000;
+ assert.equal(buildQueue(restored,{},dueAt).some(item=>item.id===card.id),false);
+ assert.equal(buildQueue(restored,{},dueAt,()=>0,{mode:'additional-reviews'}).some(item=>item.id===card.id),true);
+ const priorReps=restoredCard.schedule.reps;
+ recordGrade(restored,restoredCard.id,'again',dueAt);
+ assert.equal(restoredCard.schedule.reps,priorReps+1);
+ assert.equal(restoredCard.schedule.dueAt,dueAt+10*60*1000);
+ assert.equal(restored.reviewLog.length,2);
+ assert.equal(dailyStats(restored,dueAt).reviewedToday,1);
+ assert.equal(dailyStats(restored,dueAt).introduced.size,0);
+
+ const nextDueAt=dueAt+10*60*1000;
+ assert.equal(buildQueue(restored,{},nextDueAt-1,()=>0,{mode:'additional-reviews'}).length,0);
+ assert.equal(buildQueue(restored,{},nextDueAt,()=>0,{mode:'additional-reviews'}).some(item=>item.id===card.id),true);
+ recordGrade(restored,restoredCard.id,'again',nextDueAt);
+ assert.equal(restored.reviewLog.length,3);
+ assert.equal(dailyStats(restored,nextDueAt).reviewedToday,1);
+});
+
 test('review summaries use the earliest active card date and local date labels',()=>{
  const {data,a}=setup();
  const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
