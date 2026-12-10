@@ -14,3 +14,15 @@ test('release version is consistent across app, service worker and release notes
  assert.match(changelog,/## \[5\.2\.0\]/);
  assert.ok(releaseNotes.releases.some(release=>release.version===APP_VERSION&&release.notable));
 });
+
+test('V5.2 settings layout and practice checkmark regressions remain fixed',()=>{
+ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+ assert.match(app,/Heute mit „10 Min\.“ bewertet/);
+ assert.match(app,/practice-checkmark/);
+ assert.match(app,/class="settings-collapsible"/);
+ assert.match(app,/<section class="card"><div class="row between"><div><strong>Version/);
+ assert.match(app,/<section class="card"><label class="checkline" id="set-consent"|<section class="card"><label class="checkline"><input type="checkbox" id="set-consent"/);
+ assert.match(app,/<h3>Datensicherung<\/h3>/);
+ assert.match(css,/\.practice-checkmark/);
+});

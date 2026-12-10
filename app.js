@@ -156,8 +156,10 @@ function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS',
  ${settingInput('set-maxInterval','Größter Abstand (Tage)','Die maximale Zeit bis zur nächsten Wiederholung.',s.maxInterval,30,36500)}
  ${settingInput('set-resetHour','Tageswechsel (Uhrzeit)','Standard: 04:00 Uhr in deiner lokalen Zeitzone.',s.resetHour,0,23)}
  </section>
+ <div class="section-heading"><h2 class="section-title">Lernplan</h2></div>
+ <p class="help">Wähle Sammlungen und Übungstypen für deinen Lernplan. Fällige Wiederholungen haben immer Vorrang.</p>
  <details class="settings-collapsible"><summary><span>Sammlungen (${data.collections.length})</span><span aria-hidden="true">▾</span></summary>
- <section class="card"><p class="help">Wähle deine Sammlungen, Übungstypen und deren Gewichtung. Die angezeigten Prozentwerte sind ungefähr und gelten nur für neue Übungen. Fällige Wiederholungen haben immer Vorrang.</p>
+ <section class="card"><p class="help">Die angezeigten Prozentwerte sind ungefähr und gelten nur für neue Übungen.</p>
  ${(()=>{
   ensureLearningPlan(data);
   const configs=data.settings.learningPlan.collections;
@@ -173,7 +175,7 @@ function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS',
     <div class="field learning-plan-weight"><label for="learn-weight-${H(c.id)}">Gewichtung</label><input class="input" id="learn-weight-${H(c.id)}" type="number" min="0" max="100" value="${H(cfg.weight)}"></div></div>`;
   }).join('')||'<div class="notice">Noch keine Sammlungen vorhanden. Neue Sammlungen werden automatisch in den Lernplan aufgenommen.</div>';
  })()}
- </section>
+ </section></details>
  <div class="section-heading"><h2 class="section-title">Version & Updates</h2></div>
  <section class="card"><div class="row between"><div><strong>Version ${APP_VERSION}</strong><p class="help">Wortnebel sucht automatisch nach Updates. Deine lokalen Daten bleiben erhalten.</p></div><button class="btn" data-action="open-release-notes">Was ist neu?</button></div></section>
  <div class="section-heading"><h2 class="section-title">Wörterbuch</h2></div>
@@ -225,13 +227,13 @@ function studyView(){
  const practice=session.mode==='practice',index=session.index,total=session.queue.length;
  const scheduler=c.schedule||emptySchedule(),labels=practice?null:previewIntervals(scheduler,data.settings);
  const moreDetails=`<details class="more-info"><summary>Mehr Informationen</summary><div class="tiny soft">${e.article?`Artikel: ${H(e.article)}<br>`:''}${e.plural?`Plural: ${H(e.plural)}<br>`:''}${e.translation?`Englisch: ${H(e.translation)}<br>`:''}${e.meaning?`Bedeutung: ${H(e.meaning)}<br>`:''}${e.synonyms?`Synonyme: ${H(e.synonyms)}<br>`:''}${e.antonyms?`Antonyme: ${H(e.antonyms)}<br>`:''}</div></details>`;
- const categoryLabel=session?.filter?.category==='difficult'?'Schwierige Karten':session?.filter?.category==='soon'? 'In den nächsten 10 Minuten':'Alle Karten';
+ const categoryLabel=session?.filter?.category==='difficult'?'Schwierige Karten':session?.filter?.category==='soon'||session?.filter?.category==='ten-minute'||session?.filter?.category==='ten-minutes'? 'Heute mit „10 Min.“ bewertet':'Alle Karten';
  return `<section class="review-container"><div class="topline" style="margin-bottom:13px"><div><div class="eyebrow">${practice?'FREIES ÜBEN · '+H(categoryLabel)+' · ':''}${H(typeLabel(c.kind))}</div><div class="soft tiny" style="margin-top:6px">Karte ${index+1} von ${total}${!practice&&scheduler.reps===0?' · Neu':''}</div></div><button class="btn sm" data-action="stop-review">✕ Beenden</button></div>
  ${practice?'<div class="notice practice-notice">∞ Unbegrenzt üben – dein FSRS-Lernstand bleibt unverändert.</div>':''}
  <div class="progress" style="margin-bottom:25px"><div style="width:${Math.round(index/Math.max(1,total)*100)}%"></div></div>
  <div class="review-card"><div class="review-type">${c.kind==='article'?'Welcher Artikel?':c.kind==='plural'?'Wie lautet der Plural?':c.kind==='prep'?'Präposition und Kasus?':'Was bedeutet das?'}</div><div class="review-term">${H(prompt)}</div>${hint?`<div class="review-explain">${H(hint)}</div>`:''}
  ${session.revealed?`<div class="review-answer"><div class="answer-eyebrow">ANTWORT</div><strong>${H(answer)}</strong></div>${details}${moreDetails}`:`<button class="btn primary big" data-action="reveal">Antwort zeigen</button>`}</div>
- ${session.revealed?(practice?`<div class="practice-actions"><button class="btn primary big" data-action="next-practice">Nächste Karte →</button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','Nochmal'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
+ ${session.revealed?(practice?`<div class="practice-actions"><button class="practice-checkmark" type="button" data-action="next-practice" aria-label="Als erfolgreich geübt markieren">✓</button><button class="btn primary big" data-action="next-practice">Erledigt <span aria-hidden="true">→</span></button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','10 Min.'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
  <div class="row between"><button class="btn ghost sm" data-action="edit-entry" data-id="${H(e.id)}">✎ Wort bearbeiten</button><button class="btn ghost sm" data-action="toggle-suspend" data-id="${H(c.id)}">Karte aussetzen</button></div></section>`;
 }
 function finishedView(){const remaining=dailyStats(data,now(),session.filter).due.length;
@@ -264,7 +266,7 @@ function openPracticeSetup(){
  openDialog(`<div class="modal-header"><h2 class="h2">Freies Üben</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
  <div class="modal-content">
   <p class="help">Übe beliebig oft – ohne Tageslimit und ohne Änderung deines FSRS-Lernstands.</p>
-  <div class="field"><label for="practice-category">Kategorie</label><select class="select" id="practice-category"><option value="all" selected>Alle Karten</option><option value="difficult">Schwierige Karten</option><option value="soon">In den nächsten 10 Minuten</option></select></div>
+  <div class="field"><label for="practice-category">Kategorie</label><select class="select" id="practice-category"><option value="all" selected>Alle Karten</option><option value="difficult">Schwierige Karten</option><option value="soon">Heute mit „10 Min.“ bewertet</option></select></div>
   <div class="field"><label for="practice-type">Übungstyp</label><select class="select" id="practice-type">
    <option value="meaning" selected>Bedeutungen</option><option value="all">Alle Übungstypen</option>
    <option value="article">Artikel</option><option value="prep">Präpositionen</option><option value="plural">Pluralformen</option>
@@ -279,7 +281,9 @@ function selectedPracticeFilter(){return {type:$('#practice-type')?.value||'mean
 function updatePracticeAvailability(){
  if(!$('#practice-available'))return;
  const options=selectedPracticeFilter(),count=filteredCards(options.type,options.collection,options.category).length;
- const unavailable=options.type==='prep'&&!filteredCards('prep',options.collection,false).length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.':'Keine passenden Übungen verfügbar. Füge neue Wörter hinzu oder passe die Filter an.';
+ const unavailable=options.category==='soon'?'<strong>Heute noch keine Karte mit „10 Min.“ bewertet.</strong><br>Bewerte eine Karte beim Lernen mit „10 Min.“ – sie wird danach für dieses Üben verfügbar.'
+  :options.type==='prep'&&!filteredCards('prep',options.collection,'all').length?'<strong>Keine Präpositionsübungen verfügbar.</strong><br>Füge Verben mit einer bestätigten Präposition und einem Kasus hinzu, um diese Übungen freizuschalten.'
+  :'Keine passenden Übungen verfügbar. Füge neue Wörter hinzu oder passe die Filter an.';
  $('#practice-available').innerHTML=count?`<p class="help">${count} passende Übungen verfügbar.</p>`:`<div class="notice">${unavailable}<br><button class="btn sm" data-action="practice-open-words" style="margin-top:10px">Wörter öffnen</button></div>`;
  $('#practice-go').disabled=!count;
 }

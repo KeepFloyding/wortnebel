@@ -267,12 +267,15 @@ export function practiceCards(data,filter={},at=Date.now()){
  if(category==='difficult'){
   return base.filter(c=>Number(c.schedule?.difficulty)>=7||['hard','again'].includes(c.schedule?.lastGrade));
  }
- if(category==='soon'){
-  return base.filter(c=>{
-   const reps=Number(c.schedule?.reps)||0;
-   const dueAt=Number(c.schedule?.dueAt);
-   return reps>0&&Number.isFinite(dueAt)&&dueAt<=at+10*60000;
-  });
+ if(category==='soon'||category==='ten-minute'||category==='ten-minutes'){
+  const hour=data.settings.resetHour??4;
+  const ratedCardIds=new Set();
+  for(const log of data.reviewLog||[]){
+   if(!log || getDayKey(log.at,hour)!==getDayKey(at,hour))continue;
+   const explicit=log.tenMinutes===true||log.tenMinute===true||log.rating==='10-minutes'||log.rating==='ten-minutes'||log.rating==='10-minute'||log.rating==='ten-minute'||log.action==='10-minutes'||log.action==='ten-minutes'||log.action==='10-minute'||log.action==='ten-minute'||log.button==='10 Min.'||log.button==='10 Min';
+   if(explicit&&typeof log.cardId==='string')ratedCardIds.add(log.cardId);
+  }
+  return base.filter(c=>ratedCardIds.has(c.id));
  }
  return base;
 }
@@ -500,7 +503,8 @@ export function recordGrade(data,cardId,grade,at=Date.now()){
  const next=reviewResult(card.schedule,grade,data.settings,at);
  card.schedule=next;if(!card.introducedAt&&old.reps===0)card.introducedAt=at;
  if(old.reps===0){delete card.pendingIntroduction;delete card.schedule.pendingIntroduction;}
- const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next)};
+ const tenMinutes=grade==='again';
+ const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next),...(tenMinutes?{rating:'ten-minutes',tenMinutes:true}:{})};
  data.reviewLog.push(log);if(data.reviewLog.length>50000)data.reviewLog=data.reviewLog.slice(-50000);
  markGradedActivity(data.settings,at);
  return {card,log,repeat:grade==='again',wasNew:old.reps===0,isRepeatToday:already.length>0};

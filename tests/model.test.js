@@ -268,15 +268,41 @@ test('explicit exercise filter bypasses meaning progression and due cards from o
 test('practice categories are independent and soon includes due and upcoming cards only',()=>{
  const {data,a}=setup();
  const early=addMeaning(data,a,'Früh').card;
- early.schedule={...early.schedule,reps:2,difficulty:8,lastGrade:'hard',dueAt:AT+5*60000};
+ early.schedule={...early.schedule,reps:2,difficulty:8,lastGrade:'hard',dueAt:AT+8*3600000};
  const later=addMeaning(data,a,'Später').card;
- later.schedule={...later.schedule,reps:2,difficulty:3,lastGrade:'good',dueAt:AT+11*60000};
+ later.schedule={...later.schedule,reps:2,difficulty:3,lastGrade:'good',dueAt:AT+2*3600000};
  const newCard=addMeaning(data,a,'Neu').card;
  newCard.schedule={...newCard.schedule,reps:0,dueAt:AT};
 
+ recordGrade(data,early.id,'again',AT);
+ recordGrade(data,early.id,'again',AT+60000);
+ recordGrade(data,later.id,'good',AT);
+ early.schedule.dueAt=AT+8*3600000;
  assert.deepEqual(practiceCards(data,{collection:a.id,category:'difficult'},AT).map(c=>c.id),[early.id]);
  assert.deepEqual(practiceCards(data,{collection:a.id,category:'soon'},AT).map(c=>c.id),[early.id]);
  assert.equal(practiceCards(data,{collection:a.id,category:'all'},AT).length,3);
+});
+
+test('ten-minute practice uses an explicit current-day action and excludes yesterday and other ratings',()=>{
+ const {data,a,b}=setup();
+ const today=addMeaning(data,a,'Heute zehn Minuten').card;
+ const yesterday=addMeaning(data,b,'Gestern zehn Minuten').card;
+ const good=addMeaning(data,a,'Andere Bewertung').card;
+
+ recordGrade(data,today.id,'again',AT);
+ recordGrade(data,yesterday.id,'again',AT-DAY);
+ recordGrade(data,good.id,'good',AT);
+ today.schedule.dueAt=AT+6*3600000;
+ today.schedule.difficulty=3;
+ today.schedule.lastGrade='good';
+ good.schedule.difficulty=3;
+ const scheduleBefore=structuredClone(today.schedule);
+
+ assert.deepEqual(practiceCards(data,{collection:a.id,category:'soon'},AT).map(c=>c.id),[today.id]);
+ assert.equal(practiceCards(data,{collection:a.id,category:'soon',type:'article'},AT).length,0);
+ assert.equal(practiceCards(data,{collection:b.id,category:'soon'},AT).length,0);
+ assert.equal(practiceCards(data,{collection:a.id,category:'difficult'},AT).length,0);
+ assert.deepEqual(today.schedule,scheduleBefore);
 });
 
 test('daily new-word count deduplicates exercise types and ignores practice/import/repeat evidence',()=>{
