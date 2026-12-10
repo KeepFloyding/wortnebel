@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "5.1.1",
+      "title": "Korrekturen in Version 5.1.1",
+      "summary": "Kurzintervall-Wiederholungen sind jetzt wieder pünktlich verfügbar.",
+      "notable": true,
+      "changes": [
+        "Wiederholungen, die nach einem kurzen FSRS-Intervall fällig werden, lassen sich noch am selben Tag erneut lernen."
+      ]
+    },
+    {
       "version": "5.1.0",
       "title": "Neu in Version 5.1",
       "summary": "Wortnebel erinnert dich jetzt daran, deinen Lernfortschritt regelmäßig zu sichern.",

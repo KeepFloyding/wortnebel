@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {createFullBackup,localBackupFilename,formatBackupDate,validateFullBackup,previewFullBackup} from '../backup.js';
 import {newData,addEntry,addCollection,readData} from '../model.js';
 import {emptySchedule} from '../scheduler.js';
+import {APP_VERSION} from '../version.js';
+
+test('full backups default to the current app version',()=>{
+ assert.equal(createFullBackup(newData()).appVersion,APP_VERSION);
+});
 
 test('full backup contains metadata and can be validated without changing card ids',()=>{
  const data=newData();
