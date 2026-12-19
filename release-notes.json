@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "6.0.0",
+      "title": "Neu in Wortnebel 6.0.0",
+      "summary": "Zwei Lernrichtungen, drei Beispielsätze und zuverlässigere Wiederholungen.",
+      "notable": true,
+      "changes": [
+        "Deutsch → Englisch und Englisch → Deutsch sind eigene Übungen mit unabhängigen Lernständen.",
+        "Bis zu drei bearbeitbare deutsche Beispielsätze pro Wort.",
+        "Wörterbuchergänzung läuft nur nach ausdrücklichem Klick auf Ergänzen.",
+        "Optionales Satzschreiben in Üben ohne Speicherung oder Bewertung.",
+        "Verbesserte <10-Minuten-Lernepisoden mit auditierbaren Wiederholungsereignissen.",
+        "Kompaktere Sammlungen auf schmalen iPhone-Bildschirmen."
+      ]
+    },
+    {
       "version": "5.2.1",
       "title": "Neu in Wortnebel 5.2.1",
       "summary": "Zusätzliche Wiederholungen sind jetzt unbegrenzt.",

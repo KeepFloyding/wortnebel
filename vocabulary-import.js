@@ -7,7 +7,7 @@ const str=(v,max=4000)=>typeof v==='string'?v.trim().slice(0,max):'';
 const words=v=>Array.isArray(v)?v.filter(x=>typeof x==='string').map(x=>str(x,200)).filter(Boolean).slice(0,40):typeof v==='string'?v.split(/[;,]/).map(x=>str(x,200)).filter(Boolean):[];
 const key=(word)=>normalizeLemma(word).toLocaleLowerCase('de-DE');
 const ROOT_FIELDS=new Set(['format','version','collection','entries']);
-const ENTRY_FIELDS=new Set(['word','partOfSpeech','article','plural','pluralVerified','pluralSource','meaning','translation','example','synonyms','antonyms','prepositions','source','confidence']);
+const ENTRY_FIELDS=new Set(['word','partOfSpeech','article','plural','pluralVerified','pluralSource','meaning','translation','example','examples','synonyms','antonyms','prepositions','source','confidence']);
 const RELATION_FIELDS=new Set(['preposition','case','context','example','verified','source']);
 export function validateVocabularyList(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.format!==VOCABULARY_FORMAT||raw.version!==VOCABULARY_VERSION||!Array.isArray(raw.entries))throw Error('Ungültige Wortliste: Erwartet wird wortnebel-vocabulary, Version 1.');
@@ -41,9 +41,14 @@ export function validateVocabularyList(raw){
   }
   if(invalid) return;
   if(relations.length>1&&relations.some(r=>!r.context&&!r.example)){errors.push(`Zeile ${row}: Mehrdeutige Präpositionen bei ${lemma} brauchen Kontexthinweise.`);return;}
+  const legacyExample=str(item.example,4000);
+  if(item.examples!==undefined&&(!Array.isArray(item.examples)||item.examples.length>3||item.examples.some(x=>x!==null&&typeof x!=='string'))){errors.push(`Zeile ${row}: examples muss eine Liste aus höchstens drei Texten sein.`);return;}
+  const examples=Array.from({length:3},(_,i)=>str(item.examples?.[i],4000));
+  if(item.examples!==undefined&&legacyExample&&examples[0]&&legacyExample!==examples[0]){errors.push(`Zeile ${row}: Der alte Beispielsatz und Satz 1 widersprechen sich.`);return;}
+  if(!examples[0]&&legacyExample)examples[0]=legacyExample;
   entries.push({lemma,lang:'de',pos,article,plural:plural[0]||'',pluralForms:plural,pluralVerified:plural.length>0&&item.pluralVerified!==false,
    pluralStatus:plural.length&&item.pluralVerified!==false?'verified':'unknown',pluralSource:str(item.pluralSource,250)||'Wortliste',
-   meaning:str(item.meaning),translation:str(item.translation),example:str(item.example),synonyms:words(item.synonyms).join('; '),antonyms:words(item.antonyms).join('; '),
+   meaning:str(item.meaning),translation:str(item.translation),example:examples[0],examples,synonyms:words(item.synonyms).join('; '),antonyms:words(item.antonyms).join('; '),
    relations,source:str(item.source,250)||'Wortliste',confidence:str(item.confidence,250)||'Importierte Angaben bitte überprüfen'});
  });
  if(errors.length)throw Error(`Import enthält ${errors.length} Fehler: ${errors.slice(0,8).join(' | ')}${errors.length>8?' …':''}`);
@@ -68,7 +73,10 @@ export function mergeVocabulary(data,raw,mode='skip'){
   if(!target){target=addEntry(data,{...row,collectionIds:[collection.id]});added++;continue;}
   if(!target.collectionIds.includes(collection.id))target.collectionIds.push(collection.id);
   if(mode==='skip'){skipped++;continue;}
-  for(const field of ['pos','article','meaning','translation','example','synonyms','antonyms','source','confidence'])if(!target[field]&&row[field])target[field]=row[field];
+  for(const field of ['pos','article','meaning','translation','synonyms','antonyms','source','confidence'])if(!target[field]&&row[field])target[field]=row[field];
+  if(!Array.isArray(target.examples))target.examples=[target.example||'','',''];
+  for(let i=0;i<3;i++)if(!target.examples[i]&&row.examples[i])target.examples[i]=row.examples[i];
+  target.example=target.examples[0];
   if(!target.pluralVerified&&row.pluralVerified){target.plural=row.plural;target.pluralForms=row.pluralForms;target.pluralVerified=true;target.pluralStatus='verified';target.pluralSource=row.pluralSource;}
   for(const r of row.relations){if(!target.relations.some(x=>x.preposition===r.preposition&&x.case===r.case)){
    target.relations.push({...r,id:globalThis.crypto?.randomUUID?.()||'rel-'+Math.random().toString(36).slice(2)});

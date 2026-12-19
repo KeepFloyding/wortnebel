@@ -1,6 +1,6 @@
 import {KEY,LEGACY_KEY,newData,readData,syncCards,addEntry,updateEntry,deleteEntry,addCollection,extractPrep,articleFrom,normalizeLemma,dailyStats,buildQueue,recordGrade,clozeForRelation,getDayKey,parsePluralForms,confirmedPluralForms,shuffle,exerciseType,matchingCard,cardIsValid,earlyTenMinuteCards,practiceCards,getVocabularyRows,formatReviewDate,ensureLearningPlan,supportedTypesForCollection} from './model.js';
 import {emptySchedule,previewIntervals,intervalLabel,FSRS_VERSION} from './scheduler.js';
-import {lookupVocabulary} from './dictionary.js';
+import {lookupVocabulary,lookupResponseIsCurrent} from './dictionary.js';
 import {validateVocabularyList,importAnalysis,mergeVocabulary} from './vocabulary-import.js';
 import {createFullBackup,formatBackupDate,localBackupFilename,previewFullBackup,validateFullBackup} from './backup.js';
 import {APP_VERSION} from './version.js';
@@ -9,15 +9,15 @@ const $=q=>document.querySelector(q);
 const H=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const now=()=>Date.now();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`r${now()}${Math.random()}`;
-let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupTimer=null,lookupCounter=0,toastTimeout=null;
+let pendingVocabulary=null, pendingFullBackup=null, data,view='home',filter={type:'all',collection:'all',hardOnly:false},search='',wordType='all',collectionFilter='all',wordStatus='all',wordSort='az',session=null,editing=null,lookupCounter=0,toastTimeout=null,migrationBlocked=false;
 let waitingWorker=null,updateCheckTimeout=null,updatePromptVisible=false,exportInProgress=false,pendingCollectionId=null;
 const STARTER_LISTS=['b1-b2-starter.json','a1-starter.json'];
 const STARTER_LISTS_KEY='wortnebel-starter-lists-v1';
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){alert('Lokales Speichern nicht möglich. Bitte eine JSON-Sicherung exportieren. '+e.message);}}
+function persist(){if(migrationBlocked){alert('Die alten Daten konnten nicht migriert werden. Die Originaldatei wurde nicht verändert. Bitte stelle ein gültiges Backup wieder her.');return false;}try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(e){alert('Lokales Speichern nicht möglich. Bitte eine JSON-Sicherung exportieren. '+e.message);return false;}}
 function load(){try{
  const v4=localStorage.getItem(KEY);if(v4)return readData(JSON.parse(v4));
  const old=localStorage.getItem(LEGACY_KEY);if(old){localStorage.setItem('wordnest-v4-legacy-safety',old);const migrated=readData(JSON.parse(old));localStorage.setItem(KEY,JSON.stringify(migrated));return migrated;}
- }catch(e){console.warn('Wortnebel Migration',e);alert('Deine alten Daten konnten nicht automatisch migriert werden. Bitte importiere die JSON-Sicherung.');}
+ }catch(e){migrationBlocked=true;console.warn('Wortnebel Migration',e);alert('Deine alten Daten konnten nicht automatisch migriert werden. Die Originaldatei wurde nicht verändert. Bitte importiere eine gültige JSON-Sicherung.');}
  return newData();}
 data=load();
 ensureBackupReminderMetadata(data.settings);
@@ -56,7 +56,7 @@ function route(next){view=next;session=null;render();window.scrollTo({top:0,beha
 const nav=[['home','⌂','Start'],['words','◈','Wörter'],['collections','▦','Sammlungen'],['settings','⚙','Einstellungen']];
 function navHtml(){return nav.map(([id,ico,label])=>`<button class="nav-item ${view===id?'active':''}" data-action="nav" data-id="${id}"><span class="nav-emoji" aria-hidden="true">${ico}</span><span>${label}</span></button>`).join('');}
 function header(kicker,title,description='',extra=''){return `<header class="topline"><div><div class="eyebrow">${kicker}</div><h1 class="h1">${title}</h1>${description?`<p class="lead">${description}</p>`:''}</div>${extra}</header>`;}
-function typeLabel(kind){return kind==='meaning-front'||kind==='meaning-reverse'?'Bedeutung':kind==='article'?'Artikel':kind==='plural'?'Pluralformen':'Präpositionen';}
+function typeLabel(kind){return kind==='meaning-front'?'Deutsch → Englisch':kind==='meaning-reverse'?'Englisch → Deutsch':kind==='article'?'Artikel':kind==='plural'?'Pluralformen':'Präpositionen';}
 function typeBadge(kind){return `<span class="chip">${typeLabel(kind)}</span>`;}
 function cardCounts(){return {words:data.entries.filter(e=>e.lang==='de').length,english:data.entries.filter(e=>e.lang==='en').length,cards:data.cards.filter(c=>!c.suspended&&!c.archived).length};}
 function filteredCards(type='all',collection='all',hardOnly=false,tenMinute=false,at=now()){return practiceCards(data,{type,collection,category:tenMinute?'soon':hardOnly?'difficult':'all'},at);}
@@ -135,7 +135,7 @@ function wordsView(){return header('DEIN WORTSCHATZ','Wörter','Ein Wort, viele 
 function collectionsView(){return header('ORDNUNG FÜR DEIN WISSEN','Sammlungen','Thematische Listen – ohne doppelte Karten.',`<button class="btn primary" data-action="new-collection">+ Sammlung</button>`)+`
  <div class="card">${data.collections.length?data.collections.map(c=>{
   const count=data.entries.filter(e=>e.collectionIds.includes(c.id)).length;
-  return `<div class="list-row"><div class="grow"><div class="item-title">${H(c.name)}</div><div class="item-sub">${count} Wörter · Eine Karte, ein Lernstand</div></div><div class="item-actions"><button class="btn sm" data-action="add-word-collection" data-id="${H(c.id)}">+ Wort hinzufügen</button><button class="btn sm" data-action="review-collection" data-id="${H(c.id)}">Lernen</button><button class="icon-btn" data-action="edit-collection" data-id="${H(c.id)}" aria-label="Sammlung bearbeiten">✎</button></div></div>`;
+  return `<div class="list-row collection-list-row"><div class="collection-primary"><div class="grow"><div class="item-title">${H(c.name)}</div><div class="item-sub">${count} Wörter · Eine Karte, ein Lernstand</div></div><div class="item-actions collection-essential-actions"><button class="btn sm" data-action="add-word-collection" data-id="${H(c.id)}">+ Wort hinzufügen</button><button class="btn sm" data-action="review-collection" data-id="${H(c.id)}">Lernen</button></div></div><details class="collection-secondary"><summary>Weitere Optionen</summary><button class="icon-btn" data-action="edit-collection" data-id="${H(c.id)}" aria-label="Sammlung bearbeiten">✎ Sammlung bearbeiten</button></details></div>`;
  }).join(''):'<div class="empty"><strong>Noch keine Sammlungen.</strong>Du kannst alle Wörter auch ohne Sammlungen lernen.</div>'}</div>
  <p class="help" style="margin-top:18px">Eine Sammlung ist nur ein Filter. Löscht du eine Sammlung, bleiben alle darin enthaltenen Wörter erhalten.</p>`;}
 function settingInput(id,label,help,value,min,max,step=1){return `<div class="setting-row"><div><h3>${label}</h3><p>${help}</p></div><input class="input" id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${H(value)}" aria-label="${label}"></div>`;}
@@ -168,7 +168,7 @@ function settingsView(){const s=data.settings;return header('DEIN LERNRHYTHMUS',
   return data.collections.map(c=>{
    const cfg=configs[c.id]||{enabled:true,types:[],weight:100};
    const supported=supportedTypesForCollection(data,c.id);
-   const labels={meaning:'Bedeutungen',article:'Artikel',plural:'Pluralformen',prep:'Präpositionen'};
+   const labels={'meaning-front':'Deutsch → Englisch','meaning-reverse':'Englisch → Deutsch',article:'Artikel',plural:'Pluralformen',prep:'Präpositionen'};
    const percentage=total>0&&cfg.enabled!==false?Math.round((Math.max(0,Number(cfg.weight)||0)/total)*100):0;
    return `<div class="learning-plan-row"><div class="learning-plan-heading"><label class="checkline"><input type="checkbox" class="learning-plan-enabled" data-collection="${H(c.id)}" ${cfg.enabled!==false?'checked':''}> <strong>${H(c.name)}</strong></label><span class="tag learning-plan-percent" data-percent-for="${H(c.id)}">${percentage} %</span></div>
     <div class="learning-plan-types">${supported.map(type=>`<label class="checkline"><input type="checkbox" class="learning-plan-type" data-collection="${H(c.id)}" value="${type}" ${cfg.types?.includes(type)?'checked':''}> ${labels[type]}</label>`).join('')||'<span class="help">Keine unterstützten Übungstypen.</span>'}</div>
@@ -207,10 +207,18 @@ function studyView(){
  const c=data.cards.find(c=>c.id===session.queue[session.index]);const e=data.entries.find(e=>e.id===c?.entryId);
  if(!c||!e||!cardIsValid(data,c,e))return `<p>Diese Übung ist nicht mehr verfügbar.</p><button class="btn" data-action="stop-review">Zurück</button>`;
  const rel=(e.relations||[]).find(r=>r.id===c.relationId);
+ const storedExamples=Array.isArray(e.examples)?e.examples.filter(Boolean):e.example?[e.example]:[];
+ const meaningCard=['meaning-front','meaning-reverse'].includes(c.kind);
+ const sentenceWriting=meaningCard&&storedExamples.length>0&&session.mode==='practice';
+ const writtenSentence=session.writtenSentence||'';
  let prompt='',answer='',hint='',details='';
  if(c.kind==='meaning-front'){
   prompt=e.lemma;answer=e.meaning;
-  details=`${e.translation?`<div class="review-explain">Englisch: ${H(e.translation)}</div>`:''}${e.example?`<div class="review-explain example">${H(e.example)}</div>`:''}`;
+  details=`${e.translation?`<div class="review-explain">Englisch: ${H(e.translation)}</div>`:''}${storedExamples.map(example=>`<div class="review-explain example">${H(example)}</div>`).join('')}`;
+ }
+ if(c.kind==='meaning-reverse'){
+  prompt=e.translation;answer=e.article?`${e.article} ${e.lemma}`:e.lemma;
+  details=`${e.meaning?`<div class="review-explain">Bedeutung: ${H(e.meaning)}</div>`:''}${storedExamples.map(example=>`<div class="review-explain example">${H(example)}</div>`).join('')}`;
  }
  if(c.kind==='article'){
   prompt=e.lemma;answer=e.article;
@@ -228,12 +236,14 @@ function studyView(){
  const scheduler=c.schedule||emptySchedule(),labels=practice?null:previewIntervals(scheduler,data.settings);
  const moreDetails=`<details class="more-info"><summary>Mehr Informationen</summary><div class="tiny soft">${e.article?`Artikel: ${H(e.article)}<br>`:''}${e.plural?`Plural: ${H(e.plural)}<br>`:''}${e.translation?`Englisch: ${H(e.translation)}<br>`:''}${e.meaning?`Bedeutung: ${H(e.meaning)}<br>`:''}${e.synonyms?`Synonyme: ${H(e.synonyms)}<br>`:''}${e.antonyms?`Antonyme: ${H(e.antonyms)}<br>`:''}</div></details>`;
  const categoryLabel=session?.filter?.tenMinute?'Heute mit „10 Min.“ bewertet':session?.filter?.hardOnly?'Schwierige Karten':'Alle Karten';
+ const sentenceWritingMarkup=sentenceWriting?`<div class="sentence-writing">${session.sentenceWritingVisible?`<label for="written-sentence">Dein deutscher Satz</label><textarea id="written-sentence" class="textarea" rows="3" placeholder="Schreibe einen deutschen Satz …">${H(writtenSentence)}</textarea>`:`<button class="btn sm" data-action="write-sentence">Satz schreiben</button>`}</div>`:'';
+ const writtenSentenceAnswer=session.revealed&&writtenSentence?`<div class="review-explain"><strong>Dein Satz:</strong><br>${H(writtenSentence)}</div>`:'';
  return `<section class="review-container"><div class="topline" style="margin-bottom:13px"><div><div class="eyebrow">${practice?'FREIES ÜBEN · '+H(categoryLabel)+' · ':''}${H(typeLabel(c.kind))}</div><div class="soft tiny" style="margin-top:6px">Karte ${index+1} von ${total}${!practice&&scheduler.reps===0?' · Neu':''}</div></div><button class="btn sm" data-action="stop-review">✕ Beenden</button></div>
  ${practice?'<div class="notice practice-notice">∞ Unbegrenzt üben – dein FSRS-Lernstand bleibt unverändert.</div>':''}
  <div class="progress" style="margin-bottom:25px"><div style="width:${Math.round(index/Math.max(1,total)*100)}%"></div></div>
- <div class="review-card"><div class="review-type">${c.kind==='article'?'Welcher Artikel?':c.kind==='plural'?'Wie lautet der Plural?':c.kind==='prep'?'Präposition und Kasus?':'Was bedeutet das?'}</div><div class="review-term">${H(prompt)}</div>${hint?`<div class="review-explain">${H(hint)}</div>`:''}
- ${session.revealed?`<div class="review-answer"><div class="answer-eyebrow">ANTWORT</div><strong>${H(answer)}</strong></div>${details}${moreDetails}`:`<button class="btn primary big" data-action="reveal">Antwort zeigen</button>`}</div>
- ${session.revealed?(practice?`<div class="practice-actions"><button class="btn primary big" data-action="next-practice">Nächste Karte →</button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','10 Min.'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
+ <div class="review-card"><div class="review-type">${c.kind==='article'?'Welcher Artikel?':c.kind==='plural'?'Wie lautet der Plural?':c.kind==='prep'?'Präposition und Kasus?':c.kind==='meaning-reverse'?'Welches deutsche Wort?':'Was bedeutet das?'}</div><div class="review-term">${H(prompt)}</div>${hint?`<div class="review-explain">${H(hint)}</div>`:''}${sentenceWritingMarkup}
+ ${session.revealed?`<div class="review-answer"><div class="answer-eyebrow">ANTWORT</div><strong>${H(answer)}</strong></div>${writtenSentenceAnswer}${details}${moreDetails}`:`<button class="btn primary big" data-action="reveal">Antwort zeigen</button>`}</div>
+ ${session.revealed?(practice?`<div class="practice-actions"><button class="btn primary big" data-action="next-practice">Nächste Karte →</button></div>`:`<div class="rating-prompt">Wie gut konntest du dich erinnern?</div><div class="ratings">${[['again','<10 Min.'],['hard','Schwer'],['good','Gut'],['easy','Einfach']].map(([g,label])=>`<button class="rating ${g}" data-action="grade" data-grade="${g}">${label}<small>${H(intervalLabel(labels[g]))}</small></button>`).join('')}</div>`):'<p class="help" style="text-align:center">Erst die Antwort aufdecken.</p>'}
  <div class="row between"><button class="btn ghost sm" data-action="edit-entry" data-id="${H(e.id)}">✎ Wort bearbeiten</button><button class="btn ghost sm" data-action="toggle-suspend" data-id="${H(c.id)}">Karte aussetzen</button></div></section>`;
 }
 function finishedView(){const remaining=dailyStats(data,now(),session.filter).due.length;
@@ -321,7 +331,7 @@ function nextPractice(){if(!session||session.mode!=='practice')return;
   if(cards.length>1&&cards[0].id===prior){const first=cards.shift();cards.push(first);}
   session.queue=cards.map(c=>c.id);session.index=0;
  }
- session.revealed=false;render();
+ session.revealed=false;session.writtenSentence='';session.sentenceWritingVisible=false;render();
 }
 function download(name,text,mime='application/json'){const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);}
 async function exportBackup(){
@@ -352,19 +362,22 @@ async function exportBackup(){
  exportInProgress=false;
 }
 function openDialog(body){$('#dialog-body').innerHTML=body;$('#edit-dialog').showModal();}
-function closeDialog(){clearTimeout(lookupTimer);lookupCounter++;pendingFullBackup=null;pendingCollectionId=null;$('#edit-dialog').close();editing=null;}
+function closeDialog(){lookupCounter++;pendingFullBackup=null;pendingCollectionId=null;$('#edit-dialog').close();editing=null;}
 function field(name,label,value='',opts={}){const id='edit-'+name;const type=opts.type||'text';return `<div class="field"><label for="${id}">${label}</label>${opts.multiline?`<textarea class="textarea" id="${id}" ${opts.rows?`rows="${opts.rows}"`:''} placeholder="${H(opts.placeholder||'')}">${H(value)}</textarea>`:`<input class="input" id="${id}" type="${type}" value="${H(value)}" placeholder="${H(opts.placeholder||'')}" ${opts.required?'required':''}>`}</div>`;}
 function entryDialog(id=null,preselectedCollectionId=null){const e=id?data.entries.find(x=>x.id===id):null;editing=e?.id||'new';
  const relations=(e?.relations||[]).map(r=>`${r.preposition} + ${r.case==='Dativ'?'Dat.':'Akk.'} | ${r.context||''} | ${r.example||''}`).join('\n');
+ const examples=Array.isArray(e?.examples)?e.examples:[e?.example||'','',''];
  const cols=data.collections.map(c=>`<label class="checkline"><input type="checkbox" name="entry-collection" value="${H(c.id)}" ${(e?.collectionIds||[]) .includes(c.id)||( !e&&(preselectedCollectionId?preselectedCollectionId===c.id:pendingCollectionId===c.id))?'checked':''}> ${H(c.name)}</label>`).join('');
  const body=`<div class="modal-header"><h2 class="h2">${e?'Wort bearbeiten':'Neues Wort hinzufügen'}</h2><button class="icon-btn" data-action="close-dialog" aria-label="Schließen">✕</button></div>
  <form id="entry-form" class="modal-content"><div class="modal-grid">${field('lemma','Wort / Grundform',e?.lemma||'',{required:true,placeholder:'z. B. die Entscheidung'})}<div class="field"><label for="edit-pos">Wortart</label><select class="select" id="edit-pos"><option value="">Bitte auswählen</option>${[['noun','Nomen'],['verb','Verb'],['adjective','Adjektiv'],['adverb','Adverb'],['other','Andere']].map(([id,label])=>`<option value="${id}" ${e?.pos===id?'selected':''}>${label}</option>`).join('')}</select></div></div>
- <div class="row wrap" style="margin:13px 0"><button type="button" class="btn sm" data-action="lookup">✦ Felder automatisch ergänzen</button><span class="soft tiny" id="lookup-status">Wörterbuchvorschläge bitte prüfen.</span></div>
+ <div class="row wrap" style="margin:13px 0"><button type="button" class="btn sm" data-action="lookup">✦ Ergänzen</button><span class="soft tiny" id="lookup-status">Wörterbuchvorschläge bitte prüfen.</span></div>
  <div class="modal-grid">${field('article','Artikel',e?.article||'',{placeholder:'der / die / das'})}${field('plural','Plural (mehrere mit ; trennen)',(e?.pluralForms||[]).join('; ')||e?.plural||'',{placeholder:'z. B. Bücher; alternative Form'})}</div>
  <div class="field" style="margin:12px 0"><label for="edit-pluralStatus">Pluralform</label><select class="select" id="edit-pluralStatus"><option value="unknown" ${!e?.pluralStatus||e.pluralStatus==='unknown'?'selected':''}>Noch nicht bestätigt</option><option value="verified" ${e?.pluralStatus==='verified'?'selected':''}>Geprüft und bestätigt</option><option value="none" ${e?.pluralStatus==='none'?'selected':''}>Kein gebräuchlicher Plural</option><option value="plural-only" ${e?.pluralStatus==='plural-only'?'selected':''}>Nur Plural</option></select><p class="help">Nur bestätigte Formen erzeugen Plural-Übungen. Wiktionary-Vorschläge bitte prüfen.</p></div>
  <div style="height:14px"></div>${field('meaning','Bedeutung (Deutsch)',e?.meaning||'',{multiline:true,rows:2,placeholder:'Kurze, eindeutige Erklärung auf Deutsch'})}
  <div style="height:14px"></div>${field('translation','Englisch (Übersetzung)',e?.translation||'',{placeholder:'English translation'})}
- <div style="height:14px"></div>${field('example','Beispielsatz',e?.example||'',{multiline:true,rows:2,placeholder:'Ein natürlicher deutscher Beispielsatz.'})}
+ <div style="height:14px"></div>${field('example','Beispielsatz 1',examples[0]||'',{multiline:true,rows:2,placeholder:'Ein natürlicher deutscher Beispielsatz.'})}
+ <div style="height:14px"></div>${field('example2','Beispielsatz 2',examples[1]||'',{multiline:true,rows:2,placeholder:'Ein weiterer deutscher Beispielsatz.'})}
+ <div style="height:14px"></div>${field('example3','Beispielsatz 3',examples[2]||'',{multiline:true,rows:2,placeholder:'Ein weiterer deutscher Beispielsatz.'})}
  <details><summary>Weitere Wortinformationen</summary><div class="stack">${field('synonyms','Synonyme',e?.synonyms||'')}${field('antonyms','Antonyme',e?.antonyms||'')}${field('source','Quelle',e?.source||'',{placeholder:'Wiktionary oder manuell'})}</div></details>
  <div class="subheading">Verben mit Präpositionen</div><p class="help">Eine Verbindung pro Zeile. Format: <strong>auf + Akk. | etwas Zukünftiges | Ich freue mich auf den Urlaub.</strong> · Die eingegebenen Angaben gelten als von dir bestätigt.</p>
  ${field('relations','Präposition + Kasus | Hinweis | Beispielsatz',relations,{multiline:true,rows:3,placeholder:'auf + Akk. | ein zukünftiges Ereignis | Ich freue mich auf den Urlaub.'})}
@@ -391,7 +404,8 @@ function saveEntry(form){const existing=editing!=='new'?data.entries.find(x=>x.i
  const pos=val('pos')||(article?'noun':typedPrep?'verb':'');
  let relations;try{relations=parseRelations([val('relations'),implicitRel].filter(Boolean).join('\n'),existing?.relations||[]);}catch(ex){alert(ex.message);return false;}
  const pluralForms=parsePluralForms(val('plural'));const pluralStatus=val('pluralStatus');
- const entry={lemma,pos,article,plural:pluralForms[0]||'',pluralForms,pluralStatus,pluralVerified:pluralStatus==='verified'&&pluralForms.length>0,pluralSource:$('#edit-plural')?.dataset.source||(existing?.pluralSource||'Vom Nutzer bestätigt'),pluralCheckedAt:pluralStatus==='verified'&&pluralForms.length?Date.now():0,meaning:val('meaning'),translation:val('translation'),example:val('example'),synonyms:val('synonyms'),antonyms:val('antonyms'),source:val('source'),relations,lang:existing?.lang||'de',collectionIds:Array.from(document.querySelectorAll('input[name="entry-collection"]:checked')).map(x=>x.value)};
+ const examples=[val('example'),val('example2'),val('example3')];
+ const entry={lemma,pos,article,plural:pluralForms[0]||'',pluralForms,pluralStatus,pluralVerified:pluralStatus==='verified'&&pluralForms.length>0,pluralSource:$('#edit-plural')?.dataset.source||(existing?.pluralSource||'Vom Nutzer bestätigt'),pluralCheckedAt:pluralStatus==='verified'&&pluralForms.length?Date.now():0,meaning:val('meaning'),translation:val('translation'),example:examples[0],examples,synonyms:val('synonyms'),antonyms:val('antonyms'),source:val('source'),relations,lang:existing?.lang||'de',collectionIds:Array.from(document.querySelectorAll('input[name="entry-collection"]:checked')).map(x=>x.value)};
  try{
   if(existing){updateEntry(data,existing.id,entry);}
   else{
@@ -404,20 +418,26 @@ function saveEntry(form){const existing=editing!=='new'?data.entries.find(x=>x.i
     markMeaningfulChange(data.settings);
    }else addEntry(data,entry);
   }
-  persist();closeDialog();pendingCollectionId=null;render();toast(existing?'Wort aktualisiert.': 'Wort gespeichert oder der Sammlung zugeordnet.');return true;
+  if(!persist())return false;
+  closeDialog();pendingCollectionId=null;render();toast(existing?'Wort aktualisiert.': 'Wort gespeichert oder der Sammlung zugeordnet.');return true;
  }catch(ex){alert(ex.message);return false;}
 }
 async function lookupForm(){const word=$('#edit-lemma')?.value?.trim();if(!word)return;
  const status=$('#lookup-status');if(!data.settings.lookupConsent){status.textContent='Online-Suche aus; lokale Einträge werden geprüft.';}
  const req=++lookupCounter;status.textContent='Suche läuft …';
- try{const {result,notice}=await lookupVocabulary(word,{consent:data.settings.lookupConsent});if(req!==lookupCounter||!$('#edit-dialog').open||$('#edit-lemma')?.value?.trim()!==word)return;
-  if(result){for(const name of ['meaning','translation','article','example','synonyms','antonyms','pos','source']){
-   const el=$('#edit-'+name);if(el&&result[name]&&!el.value.trim())el.value=String(result[name]).slice(0,4000);
-  }const pl=$('#edit-pluralStatus');if(pl&&result.pluralStatus&&!pl.dataset.touched){pl.value=result.pluralStatus;}
-    if($('#edit-plural')&&!$('#edit-plural').value.trim()){if(result.pluralForms?.length)$('#edit-plural').value=result.pluralForms.join('; ');else if(result.plural)$('#edit-plural').value=result.plural;}
-    if(result.pluralSource&&$('#edit-plural'))$('#edit-plural').dataset.source=result.pluralSource;
-   }status.textContent=notice;$('#entry-notice').textContent='Automatisch ausgefüllte Angaben bitte prüfen. Präpositionen werden nicht ohne verlässliche Quelle ergänzt.';
- }catch(ex){status.textContent='Suche fehlgeschlagen: '+ex.message;}}
+ try{const {result,notice}=await lookupVocabulary(word,{consent:data.settings.lookupConsent});
+  if(!lookupResponseIsCurrent(req,lookupCounter,$('#edit-dialog').open,$('#edit-lemma')?.value?.trim(),word))return;
+  if(!result){status.textContent=notice||'Keine Wörterbuchinformationen gefunden. Deine Angaben wurden nicht verändert.';return;}
+  for(const name of ['meaning','translation','article','synonyms','antonyms','pos','source']){
+   const el=$('#edit-'+name);if(el&&result[name]!==undefined)el.value=String(result[name]).slice(0,4000);
+  }
+  const examples=Array.from({length:3},(_,i)=>result.examples?.[i]||'');
+  for(const [i,name] of ['example','example2','example3'].entries())if($(`#edit-${name}`))$(`#edit-${name}`).value=examples[i];
+  const pl=$('#edit-pluralStatus');if(pl&&result.pluralStatus)pl.value=result.pluralStatus;
+  if($('#edit-plural')){if(result.pluralForms?.length)$('#edit-plural').value=result.pluralForms.join('; ');else if(result.plural)$('#edit-plural').value=result.plural;}
+  if(result.pluralSource&&$('#edit-plural'))$('#edit-plural').dataset.source=result.pluralSource;
+  status.textContent=notice;$('#entry-notice').textContent='Automatisch ausgefüllte Angaben bitte prüfen. Präpositionen werden nicht ohne verlässliche Quelle ergänzt.';
+ }catch(ex){if(!lookupResponseIsCurrent(req,lookupCounter,$('#edit-dialog').open,$('#edit-lemma')?.value?.trim(),word))return;status.textContent='Suche fehlgeschlagen: '+ex.message+' Deine Angaben wurden nicht verändert.';}}
 function collectionDialog(id=null){const c=data.collections.find(c=>c.id===id);editing=c?.id||'new-collection';openDialog(`<div class="modal-header"><h2 class="h2">${c?'Sammlung bearbeiten':'Neue Sammlung'}</h2><button class="icon-btn" data-action="close-dialog">✕</button></div><form id="collection-form" class="modal-content">${field('col-name','Name der Sammlung',c?.name||'',{required:true,placeholder:'z. B. Arbeit und Technik'})}<div class="modal-footer"><button type="button" class="btn" data-action="close-dialog">Abbrechen</button>${c?`<button type="button" class="btn warn" data-action="delete-collection" data-id="${H(c.id)}">Löschen</button>`:''}<button class="btn primary" type="submit">Speichern</button></div></form>`);}
 function saveCollection(){const name=$('#edit-col-name').value.trim();if(!name){alert('Bitte Namen angeben.');return;}
  try{if(editing==='new-collection')addCollection(data,name);else{const c=data.collections.find(c=>c.id===editing);if(!c)throw Error('Sammlung fehlt.');c.name=name;markMeaningfulChange(data.settings);}
@@ -448,6 +468,7 @@ function confirmFullRestore(){
   resetBackupReminderForRestore(pendingFullBackup.settings);
   const serialized=JSON.stringify(pendingFullBackup);
   localStorage.setItem(KEY,serialized);
+  migrationBlocked=false;
   data=pendingFullBackup;
   pendingFullBackup=null;
   filter={type:'all',collection:'all',hardOnly:false};
@@ -543,6 +564,7 @@ function handler(event){const button=event.target.closest('[data-action]');if(!b
  if(action==='change-learning-collection'){filter.collection=$('#continue-collection').value;closeDialog();route('home');return;}
  if(action==='review-collection'){filter.collection=id;filter.type='all';route('home');startReview();return;}
  if(action==='reveal'&&session){session.revealed=true;render();return;}
+ if(action==='write-sentence'&&session){session.sentenceWritingVisible=true;render();return;}
  if(action==='grade'){grade(button.dataset.grade);return;}
  if(action==='stop-review'){route('home');return;}
  if(action==='restart-review'){const f=session?.filter||filter;filter=f;session=null;route('home');startReview();return;}
@@ -608,17 +630,18 @@ document.addEventListener('change',event=>{
 document.addEventListener('input',event=>{
  if(event.target.id==='word-search'){search=event.target.value;$('#word-list').innerHTML=wordList();}
  if(event.target.id==='edit-lemma'){
+   lookupCounter++;
    const gender=articleFrom(event.target.value),pos=$('#edit-pos'),art=$('#edit-article');
    if(gender&&art&&!art.value)art.value=gender;
    if(gender&&pos&&!pos.value)pos.value='noun';
-   clearTimeout(lookupTimer);lookupTimer=setTimeout(lookupForm,850);
  }
+ if(event.target.id==='written-sentence'&&session){session.writtenSentence=event.target.value;}
 });
 $('#backup-input').addEventListener('change',event=>{if(event.target.files[0])restoreBackup(event.target.files[0]);});
 $('#vocab-input').addEventListener('change',event=>{if(event.target.files[0])previewVocabularyFile(event.target.files[0]);});
 $('#edit-dialog').addEventListener('click',event=>{if(event.target.id==='edit-dialog')closeDialog();});
 $('#edit-dialog').addEventListener('cancel',()=>{pendingFullBackup=null;});
-document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
+document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(event.target instanceof HTMLElement&&(event.target.matches('input, textarea, select')||event.target.isContentEditable))return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
  if(session.mode!=='practice'&&session.revealed&&['1','2','3','4'].includes(event.key)){event.preventDefault();grade(['again','hard','good','easy'][Number(event.key)-1]);}}});
 render();
 if(localStorage.getItem(STARTER_LISTS_KEY)!=='1')addStarterVocabulary();

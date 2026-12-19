@@ -12,6 +12,31 @@ This project uses semantic versioning for release identifiers.
 
 ### Fixed
 
+## [6.0.0]
+
+### Added
+
+- Independent Deutsch → Englisch and Englisch → Deutsch meaning cards.
+- Separate collection controls for both meaning directions.
+- Up to three editable German example sentences per vocabulary entry.
+- Explicit dictionary lookup with up to three genuine German examples.
+- Optional temporary sentence writing in free Üben.
+- Persistent `<10 Min.` episode state with auditable review events.
+- Compact Sammlungen layout on narrow mobile screens.
+
+### Changed
+
+- Existing meaning card IDs and schedules remain Deutsch → Englisch.
+- German meanings remain available as reference data; English translations are the graded answer for Deutsch → Englisch.
+- The short-repetition rating label is `<10 Min.`.
+- Existing V5.x backups and vocabulary imports remain compatible.
+
+### Fixed
+
+- Repeated `<10 Min.` failures no longer repeatedly penalize stability or lapse counts.
+- A stale dictionary response cannot overwrite a changed word.
+- Collection controls preserve shared cards and schedules across collections.
+
 ## [5.2.1] - 2026-12-10
 
 ### Changed

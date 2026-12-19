@@ -6,6 +6,15 @@ export const DAY=86400000;
 const uid=()=>globalThis.crypto?.randomUUID?.()||`id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const clean=s=>String(s??'').trim().slice(0,4000);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||min));
+function normalizeExamples(entry){
+ const legacy=typeof entry.example==='string'?entry.example.slice(0,4000):'';
+ if(entry.examples===undefined)return {examples:[legacy,'',''],example:legacy};
+ if(!Array.isArray(entry.examples)||entry.examples.length>3||entry.examples.some(x=>typeof x!=='string'))throw Error('Beispielsätze müssen eine Liste aus höchstens drei Texten sein.');
+ const examples=Array.from({length:3},(_,i)=>entry.examples[i]?.slice(0,4000)||'');
+ if(legacy&&examples[0]&&legacy!==examples[0])throw Error('Der alte Beispielsatz und Satz 1 widersprechen sich.');
+ if(!examples[0]&&legacy)examples[0]=legacy;
+ return {examples,example:examples[0]};
+}
 export const EXERCISE_TYPES=['meaning','article','prep','plural'];
 // Shared vocabulary for generated cards and imports. Avoid accepting arbitrary text as a preposition.
 // Grammatical case compatibility for common prepositions (including two-way prepositions).
@@ -35,6 +44,7 @@ export function eligiblePrepRelation(entry,relation){
 export function cardIsValid(data,card,entry=data.entries.find(e=>e.id===card.entryId)){
  if(!entry||!card)return false;
  if(card.kind==='prep')return (entry.relations||[]).some(r=>r.id===card.relationId&&eligiblePrepRelation(entry,r));
+ if(card.kind==='meaning-front'||card.kind==='meaning-reverse')return Boolean(entry.translation?.trim());
  return true;
 }
 
@@ -43,11 +53,11 @@ export const defaultSettings=()=>({retention:0.9,maxDaily:30,newDaily:10,newDail
 export const newData=()=>({version:6,entries:[],cards:[],collections:[],reviewLog:[],settings:defaultSettings(),migrationReport:[],createdAt:Date.now()});
 export const getDayKey=(time=Date.now(),resetHour=4)=>{const d=new Date(time);d.setHours(d.getHours()-resetHour);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 
-export const SUPPORTED_LEARNING_TYPES=['meaning','article','plural','prep'];
+export const SUPPORTED_LEARNING_TYPES=['meaning-front','meaning-reverse','article','plural','prep'];
 export function supportedTypesForCollection(data,collectionId){
  const entries=data.entries.filter(e=>e.collectionIds?.includes(collectionId));
  const types=[];
- if(entries.some(e=>e.meaning?.trim()))types.push('meaning');
+ if(entries.some(e=>e.translation?.trim()))types.push('meaning-front','meaning-reverse');
  if(entries.some(e=>e.lang==='de'&&e.pos==='noun'&&['der','die','das'].includes(e.article)))types.push('article');
  if(entries.some(e=>confirmedPluralForms(e).length))types.push('plural');
  if(entries.some(e=>e.lang==='de'&&e.pos==='verb'&&(e.relations||[]).some(r=>eligiblePrepRelation(e,r))))types.push('prep');
@@ -67,7 +77,8 @@ export function ensureLearningPlan(data){
   if(!existing){
    plan[collection.id]={enabled:true,types:supported,weight:Math.round(100/enabledCount)};
   }else{
-   plan[collection.id]={...existing,enabled:existing.enabled!==false,types:Array.isArray(existing.types)?existing.types.filter(t=>supported.includes(t)):supported,weight:clamp(existing.weight??Math.round(100/enabledCount),0,100)};
+   const types=Array.isArray(existing.types)?existing.types.flatMap(type=>type==='meaning'?supported.filter(t=>t.startsWith('meaning-')):[type]).filter(type=>supported.includes(type)):supported;
+   plan[collection.id]={...existing,enabled:existing.enabled!==false,types:[...new Set(types)],weight:clamp(existing.weight??Math.round(100/enabledCount),0,100)};
    if(plan[collection.id].enabled&&!plan[collection.id].types.length)plan[collection.id].types=supported;
   }
  }
@@ -82,7 +93,7 @@ export function extractPrep(text) {
   return {lemma:normalizeLemma(m[1]),preposition:m[2].toLowerCase(),case:/^akk/i.test(m[3])?'Akkusativ':'Dativ'};
 }
 export function entryTemplate(lemma,other={}) {
- return {id:uid(),lemma:normalizeLemma(lemma),lang:'de',pos:'',article:'',plural:'',pluralForms:[],pluralVerified:false,pluralStatus:'unknown',pluralSource:'',pluralCheckedAt:0,meaning:'',translation:'',synonyms:'',antonyms:'',example:'',source:'',confidence:'',relations:[],collectionIds:[],createdAt:Date.now(),updatedAt:Date.now(),...other};
+ return {id:uid(),lemma:normalizeLemma(lemma),lang:'de',pos:'',article:'',plural:'',pluralForms:[],pluralVerified:false,pluralStatus:'unknown',pluralSource:'',pluralCheckedAt:0,meaning:'',translation:'',synonyms:'',antonyms:'',example:'',examples:['','',''],source:'',confidence:'',relations:[],collectionIds:[],createdAt:Date.now(),updatedAt:Date.now(),...other};
 }
 export function addEntry(data,attrs){
  const lemma=normalizeLemma(attrs.lemma);if(!lemma)throw Error('Bitte ein Wort eingeben.');
@@ -118,7 +129,8 @@ export function syncCards(data){
         data.cards.push(c);mapped.set(key,c);
       }else mapped.get(key).archived=false;
     };
-    if(e.meaning?.trim()) add('meaning-front'); // Reverse exercises remain archived, never recreated.
+    if(e.translation?.trim()) add('meaning-front');
+    if(e.translation?.trim()) add('meaning-reverse');
     if(e.lang!=='en'&&e.pos==='noun'&&['der','die','das'].includes(e.article))add('article');
     if(confirmedPluralForms(e).length)add('plural');
     if(e.lang==='de')for(const r of e.relations||[])if(eligiblePrepRelation(e,r))add('prep',r.id);
@@ -206,6 +218,7 @@ export function reconcileUnreviewedIntroductions(data){
 }
 export function readData(raw){
  if(!raw||typeof raw!=='object')throw Error('Ungültige Sicherung.');
+ raw=structuredClone(raw);
  if(raw.format==='wortnebel-full-backup'){
   if(raw.application!=='wortnebel'||raw.schemaVersion!==1)throw Error('Nicht unterstützte Vollsicherung.');
  }
@@ -232,17 +245,16 @@ export function readData(raw){
  data.entries=data.entries.filter(e=>e&&typeof e.id==='string'&&typeof e.lemma==='string').map(e=>{
   const originalPlural=Array.isArray(e.pluralForms)&&e.pluralForms.length?e.pluralForms:e.plural;
   const pluralForms=parsePluralForms(originalPlural);
+  const examples=normalizeExamples(e);
   // Existing V4 records with a saved plural were user-saved and are treated as confirmed on migration.
   const verified=e.pluralVerified===true||(raw.version===4&&pluralForms.length>0&&e.pluralVerified!==false);
-  return {...entryTemplate(e.lemma),...e,pluralForms,plural:pluralForms[0]||'',
+  return {...entryTemplate(e.lemma),...e,...examples,pluralForms,plural:pluralForms[0]||'',
     pluralVerified:verified,pluralStatus:e.pluralStatus&&e.pluralStatus!=='unknown'?e.pluralStatus:(verified?'verified':'unknown'),
     relations:Array.isArray(e.relations)?e.relations.map(r=>({...r,id:typeof r.id==='string'&&r.id.trim()?r.id:uid()})):[],collectionIds:Array.isArray(e.collectionIds)?e.collectionIds:[]};
  });
  data.version=6;
  data.cards=data.cards.filter(c=>c&&typeof c.id==='string'&&typeof c.entryId==='string'&&c.schedule);
  data.reviewLog=Array.isArray(data.reviewLog)?data.reviewLog:[];
- // Restore old reverse cards as archived historical evidence, not live exercises.
- for(const c of data.cards)if(c.kind==='meaning-reverse')c.archived=true;
  syncCards(data);ensureLearningPlan(data);reconcileUnreviewedIntroductions(data);return data;
 }
 export function updateEntry(data,id,changes){
@@ -255,7 +267,7 @@ export function deleteEntry(data,id){data.entries=data.entries.filter(e=>e.id!==
 export function addCollection(data,name){if(!clean(name))throw Error('Bitte einen Namen eingeben.');if(data.collections.some(c=>c.name.toLowerCase()===clean(name).toLowerCase()))throw Error('Diese Sammlung existiert schon.');const col={id:uid(),name:clean(name),description:'',createdAt:Date.now()};data.collections.push(col);ensureLearningPlan(data);markMeaningfulChange(data.settings);return col;}
 export function matchingCard(data,c,filter={}){const e=data.entries.find(e=>e.id===c.entryId);if(!e||c.suspended||c.archived||!cardIsValid(data,c,e))return false;
  if(filter.type&&filter.type!=='all'){
-   const kind=filter.type==='meaning'?c.kind==='meaning-front':c.kind===filter.type;
+   const kind=filter.type==='meaning'?['meaning-front','meaning-reverse'].includes(c.kind):c.kind===filter.type;
    if(!kind)return false;
  }
  if(filter.collection&&filter.collection!=='all'&&!(e.collectionIds||[]).includes(filter.collection))return false;
@@ -385,7 +397,16 @@ export function dailyStats(data,at=Date.now(),filter={}) {
  const introducedByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,0]));
  for(const c of data.cards)if(introduced.has(c.id)&&introducedByType[exerciseType(c.kind)]!==undefined)introducedByType[exerciseType(c.kind)]++;
  const newRemainingByType=Object.fromEntries(EXERCISE_TYPES.map(type=>[type,Math.max(0,(data.settings.newDaily??10)-introduced.size)]));
- return {day,graded,introduced,newWords,newWordsToday:newWords.size,introducedByType,newRemainingByType,due,fresh,totalDue:allDue.length,reviewRemaining,newRemaining,reviewedToday:graded.size};
+ const introducedByDirection=Object.fromEntries(['meaning-front','meaning-reverse'].map(kind=>[kind,0]));
+ const gradedByDirection=Object.fromEntries(['meaning-front','meaning-reverse'].map(kind=>[kind,0]));
+ for(const c of data.cards){
+  if(introduced.has(c.id)&&introducedByDirection[c.kind]!==undefined)introducedByDirection[c.kind]++;
+ }
+ for(const log of logs){
+  const card=liveCards.get(log.cardId);
+  if(card&&gradedByDirection[card.kind]!==undefined)gradedByDirection[card.kind]++;
+ }
+ return {day,graded,introduced,newWords,newWordsToday:newWords.size,introducedByType,introducedByDirection,gradedByDirection,newRemainingByType,due,fresh,totalDue:allDue.length,reviewRemaining,newRemaining,reviewedToday:graded.size};
 }
 export function shuffle(arr,rng=Math.random){const copy=[...arr];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 /** Separate sibling-new cards as far as the eligible queue permits while preserving priority for due reviews. */
@@ -437,10 +458,20 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
  const introducedTodayByEntry=new Map();
  for(const card of data.cards){
   if(card.introducedAt&&getDayKey(card.introducedAt,data.settings.resetHour)===today){
-   introducedTodayByEntry.set(card.entryId,true);
+   if(!introducedTodayByEntry.has(card.entryId))introducedTodayByEntry.set(card.entryId,new Set());
+   introducedTodayByEntry.get(card.entryId).add(card.kind);
   }
  }
 
+ function successfulMeaningBeforeToday(entryId){
+  for(const log of data.reviewLog){
+   if(log.entryId!==entryId||log.grade==='again')continue;
+   const logCard=data.cards.find(c=>c.id===log.cardId);
+   if(logCard&&!['meaning-front','meaning-reverse'].includes(logCard.kind))continue;
+   if(getDayKey(log.at,data.settings.resetHour)!==today)return true;
+  }
+  return data.cards.some(c=>c.entryId===entryId&&['meaning-front','meaning-reverse'].includes(c.kind)&&Number(c.schedule?.reps)>0&&(!c.introducedAt||getDayKey(c.introducedAt,data.settings.resetHour)!==today));
+ }
  function successfulBeforeToday(kind,entryId){
   for(const log of data.reviewLog){
    if(log.entryId!==entryId||log.grade==='again')continue;
@@ -453,15 +484,17 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
  }
  function eligibleNewCard(card){
   const type=exerciseType(card.kind);
-  if(explicitType&&type!==explicitType)return false;
+  if(explicitType==='meaning'&&type!==explicitType)return false;
+  if(explicitType&&explicitType!=='meaning'&&card.kind!==explicitType&&type!==explicitType)return false;
   if(explicitType)return true;
   const entry=data.entries.find(e=>e.id===card.entryId);
   if(!entry)return false;
-  if(mode==='daily'&&introducedTodayByEntry.has(entry.id))return false;
+  const introducedKinds=introducedTodayByEntry.get(entry.id);
+  if(mode==='daily'&&introducedKinds&&(type==='meaning'?introducedKinds.has(card.kind):introducedKinds.size>0))return false;
   if(type==='meaning')return true;
   const progressionOverride=collectionIds.some(id=>{
    const cfg=plan[id];
-   return entry.collectionIds?.includes(id)&&cfg?.enabled!==false&&Array.isArray(cfg?.types)&&cfg.types.includes(type)&&!cfg.types.includes('meaning');
+   return entry.collectionIds?.includes(id)&&cfg?.enabled!==false&&Array.isArray(cfg?.types)&&cfg.types.includes(type)&&!cfg.types.some(t=>t==='meaning'||t.startsWith('meaning-'));
   });
    if(progressionOverride){
     if(type==='plural'){
@@ -470,12 +503,12 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
     }
     return true;
    }
-  if(type==='article')return successfulBeforeToday('meaning-front',entry.id);
+  if(type==='article')return successfulMeaningBeforeToday(entry.id);
   if(type==='plural'){
    const articleEnabled=collectionIds.some(id=>entry.collectionIds?.includes(id)&&plan[id]?.types?.includes('article'));
-   return successfulBeforeToday('meaning-front',entry.id)&&( !articleEnabled || successfulBeforeToday('article',entry.id));
+   return successfulMeaningBeforeToday(entry.id)&&( !articleEnabled || successfulBeforeToday('article',entry.id));
   }
-  if(type==='prep')return successfulBeforeToday('meaning-front',entry.id);
+  if(type==='prep')return successfulMeaningBeforeToday(entry.id);
   return true;
  }
 
@@ -486,11 +519,12 @@ export function buildQueue(data,filter={},at=Date.now(),rng=Math.random,options=
   const entry=data.entries.find(e=>e.id===card.entryId);
   if(!entry)continue;
   const type=exerciseType(card.kind);
+  const planType=type==='meaning'?card.kind:type;
   let memberships=collectionIds.filter(id=>entry.collectionIds?.includes(id));
   memberships=memberships.filter(id=>{
    const cfg=plan[id];
    if(explicitType)return true;
-   return cfg?.enabled!==false&&(!cfg?.types||cfg.types.includes(type));
+   return cfg?.enabled!==false&&(!cfg?.types||cfg.types.includes(planType));
   });
   if(!memberships.length)continue;
   memberships.sort((a,b)=>{
@@ -536,7 +570,7 @@ export function recordGrade(data,cardId,grade,at=Date.now()){
  card.schedule=next;if(!card.introducedAt&&old.reps===0)card.introducedAt=at;
  if(old.reps===0){delete card.pendingIntroduction;delete card.schedule.pendingIntroduction;}
  const tenMinutes=grade==='again';
- const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next),...(tenMinutes?{rating:'ten-minutes',tenMinutes:true}:{})};
+ const log={at,cardId,entryId:card.entryId,grade,prior:old,after:structuredClone(next),...(tenMinutes?{rating:'<10-minutes',tenMinutes:true}:{})};
  data.reviewLog.push(log);if(data.reviewLog.length>50000)data.reviewLog=data.reviewLog.slice(-50000);
  markGradedActivity(data.settings,at);
  return {card,log,repeat:grade==='again',wasNew:old.reps===0,isRepeatToday:already.length>0};

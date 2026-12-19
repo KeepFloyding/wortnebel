@@ -8,13 +8,17 @@ Wortnebel helps learners build and review German vocabulary locally. It combines
 
 ## Features
 
-- German meanings and translations
+- Independent Deutsch → Englisch and Englisch → Deutsch meaning exercises
+- Up to three editable German example sentences per vocabulary entry
+- Explicit dictionary lookup with optional sentence writing in Üben
 - Article, plural and verb-preposition exercises
 - Collections and configurable learning plans
 - FSRS scheduling and daily review goals
 - Unlimited practice that does not change FSRS progress
 - Vocabulary JSON imports and full local JSON backups
 - Progressive Web App support for browsers and phones
+- Persistent `<10 Min.` learning episodes with auditable review events
+- Compact Sammlungen layout on narrow mobile screens
 
 ## Try it
 
@@ -40,6 +44,26 @@ npm test
 ```
 
 Open `index.html` through a local static server when testing service-worker and PWA behavior.
+
+### Version 6.0.0 manual verification
+
+Desktop:
+
+1. Add or edit a word with a German meaning, English translation, and three example sentences.
+2. Verify the word produces separate Deutsch → Englisch and Englisch → Deutsch cards.
+3. In Lernen, verify the front question is German and the answer is the English translation; verify the reverse question is English and the answer is German.
+4. Edit the translation and confirm both existing card schedules remain unchanged.
+5. In the word dialog, type a word and verify no lookup starts automatically; press **Ergänzen** and verify the form changes only after the button is pressed.
+6. In Üben, open **Satz schreiben**, type a sentence, reveal the answer, and verify the attempt remains visible but is cleared on the next card.
+7. Grade a card with **<10 Min.** repeatedly, then use another grade; verify repeated failures do not repeatedly increase lapse count.
+8. Export and restore a full backup, including an existing V5.x backup.
+
+iPhone / narrow viewport:
+
+1. Open Sammlungen at 320–375 px width and verify names, word counts, **Lernen**, and **+ Wort hinzufügen** remain visible without horizontal overflow.
+2. Expand **Weitere Optionen** and verify **Sammlung bearbeiten** remains available.
+3. Test the collection actions, word dialog, and learning session in iPhone Safari or an installed PWA.
+4. Update the installed PWA and verify existing local vocabulary and schedules remain intact.
 
 ## Deployment
 

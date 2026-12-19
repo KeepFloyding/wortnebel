@@ -25,6 +25,7 @@
         "meaning": {"$ref": "#/$defs/optionalText"},
         "translation": {"$ref": "#/$defs/optionalText"},
         "example": {"$ref": "#/$defs/optionalText"},
+        "examples": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/optionalText"}},
         "synonyms": {"type": "array", "items": {"type": "string"}},
         "antonyms": {"type": "array", "items": {"type": "string"}},
         "prepositions": {"type": "array", "items": {"$ref": "#/$defs/relation"}},

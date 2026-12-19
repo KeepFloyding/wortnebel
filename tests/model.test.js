@@ -13,6 +13,7 @@ import {
   newData,
   readData,
   recordGrade,
+  updateEntry,
   practiceCards
 } from '../model.js';
 import {emptySchedule} from '../scheduler.js';
@@ -29,7 +30,7 @@ function setup({maxDaily=30,meaningDaily=5}={}){
 }
 
 function addMeaning(data,collection,lemma){
- const entry=addEntry(data,{lemma,lang:'de',pos:'other',meaning:`Bedeutung ${lemma}`,collectionIds:[collection.id]});
+ const entry=addEntry(data,{lemma,lang:'de',pos:'other',meaning:`Bedeutung ${lemma}`,translation:`English ${lemma}`,collectionIds:[collection.id]});
  const card=data.cards.find(c=>c.entryId===entry.id&&c.kind==='meaning-front');
  card.schedule=emptySchedule(AT);
  return {entry,card};
@@ -83,6 +84,146 @@ test('loading old data clears only unreviewed queue-introduction markers',()=>{
  assert.deepEqual(kept.schedule,scheduleBefore);
  assert.equal(kept.introducedAt,AT);
  assert.equal(loaded.reviewLog.length,1);
+});
+
+test('V5 example migration preserves ids, schedules and creates three compatible slots',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',translation:'decision',example:'Eine Entscheidung ist nötig.',collectionIds:[a.id]});
+ const card=data.cards.find(item=>item.entryId===entry.id&&item.kind==='meaning-front');
+ setReviewed(card,AT);
+ const raw=JSON.parse(JSON.stringify(data));
+ raw.version=5;
+ delete raw.entries.find(item=>item.id===entry.id).examples;
+ raw.entries.find(item=>item.id===entry.id).example='Eine Entscheidung ist nötig.';
+ const before=JSON.stringify(raw);
+ const loaded=readData(raw);
+ const loadedEntry=loaded.entries.find(item=>item.id===entry.id);
+ const loadedCard=loaded.cards.find(item=>item.id===card.id);
+ assert.deepEqual(loadedEntry.examples,['Eine Entscheidung ist nötig.','','']);
+ assert.equal(loadedEntry.example,'Eine Entscheidung ist nötig.');
+ assert.equal(loadedEntry.id,entry.id);
+ assert.equal(loadedCard.id,card.id);
+ assert.deepEqual(loadedCard.schedule,card.schedule);
+ assert.equal(JSON.stringify(raw),before);
+});
+
+test('meaning reverse cards get independent IDs and schedules without changing front cards',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'go',collectionIds:[a.id]});
+ const front=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front');
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ front.schedule=emptySchedule(AT);reverse.schedule=emptySchedule(AT);
+ assert.ok(front);
+ assert.ok(reverse);
+ assert.notEqual(front.id,reverse.id);
+ setReviewed(front,AT);
+ setReviewed(reverse,AT+DAY);
+ const frontSchedule=structuredClone(front.schedule);
+ const reverseSchedule=structuredClone(reverse.schedule);
+ updateEntry(data,entry.id,{translation:'walk'});
+ assert.equal(front.id,data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front').id);
+ assert.equal(reverse.id,data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse').id);
+ assert.deepEqual(front.schedule,frontSchedule);
+ assert.deepEqual(reverse.schedule,reverseSchedule);
+});
+
+test('Lernplan migrates generic meaning to both directions',()=>{
+ const {data,a}=setup();
+ addMeaning(data,a,'Migration');
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning'],weight:100};
+ ensureLearningPlan(data);
+ assert.deepEqual(data.settings.learningPlan.collections[a.id].types,['meaning-front','meaning-reverse']);
+});
+
+test('both meaning directions can be introduced in one session and remain spaced',()=>{
+ const {data,a}=setup({meaningDaily:2});
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'go',collectionIds:[a.id]});
+ ensureLearningPlan(data);
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning-front','meaning-reverse'],weight:100};
+ const front=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front');
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ front.schedule=emptySchedule(AT);reverse.schedule=emptySchedule(AT);
+ const queue=buildQueue(data,{collection:a.id},AT,()=>0);
+ assert.deepEqual(queue.map(card=>card.id),[front.id,reverse.id]);
+ assert.equal(queue.length,2);
+});
+
+test('collection direction controls enable a shared entry from either collection',()=>{
+ const {data,a,b}=setup();
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'go',collectionIds:[a.id,b.id]});
+ ensureLearningPlan(data);
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning-front'],weight:100};
+ data.settings.learningPlan.collections[b.id]={enabled:true,types:['meaning-reverse'],weight:100};
+ const front=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front');
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ front.schedule=emptySchedule(AT);reverse.schedule=emptySchedule(AT);
+ assert.deepEqual(buildQueue(data,{collection:a.id},AT,()=>0).map(card=>card.id),[front.id]);
+ assert.deepEqual(buildQueue(data,{collection:b.id},AT,()=>0).map(card=>card.id),[reverse.id]);
+ assert.deepEqual(buildQueue(data,{},AT,()=>0).map(card=>card.id).sort(),[front.id,reverse.id].sort());
+});
+
+test('one-slot queue introduces one direction and re-enabling preserves progress',()=>{
+ const {data,a}=setup({meaningDaily:1});
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'go',collectionIds:[a.id]});
+ ensureLearningPlan(data);
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning-front','meaning-reverse'],weight:100};
+ const front=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front');
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ front.schedule=emptySchedule(AT);reverse.schedule=emptySchedule(AT);
+ const queue=buildQueue(data,{collection:a.id},AT,()=>0);
+ assert.equal(queue.length,1);
+ assert.ok([front.id,reverse.id].includes(queue[0].id));
+ data.settings.learningPlan.collections[a.id].types=['meaning-front'];
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(card=>card.id===reverse.id),false);
+ reverse.schedule={...reverse.schedule,reps:2,stability:4,difficulty:5,dueAt:AT+DAY,state:'review'};
+ const scheduleBefore=structuredClone(reverse.schedule);
+ data.settings.learningPlan.collections[a.id].types=['meaning-front','meaning-reverse'];
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(card=>card.id===reverse.id),false);
+ assert.deepEqual(reverse.schedule,scheduleBefore);
+});
+
+test('meaning cards are skipped when the translation is empty',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'',collectionIds:[a.id]});
+ assert.equal(data.cards.some(card=>card.entryId===entry.id&&card.kind==='meaning-front'),false);
+ assert.equal(data.cards.some(card=>card.entryId===entry.id&&card.kind==='meaning-reverse'),false);
+ assert.equal(supportedTypesForCollection(data,a.id).some(type=>type.startsWith('meaning-')),false);
+});
+
+test('either successful meaning direction unlocks grammar progression',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',translation:'decision',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ ensureLearningPlan(data);
+ data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning-reverse','article'],weight:100};
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ const article=data.cards.find(card=>card.entryId===entry.id&&card.kind==='article');
+ reverse.schedule=emptySchedule(AT-DAY);article.schedule=emptySchedule(AT);
+ recordGrade(data,reverse.id,'good',AT-DAY);
+ assert.equal(buildQueue(data,{collection:a.id},AT,()=>0).some(card=>card.id===article.id),true);
+});
+
+test('daily statistics track each meaning direction separately while deduplicating words',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',translation:'go',collectionIds:[a.id]});
+ const front=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-front');
+ const reverse=data.cards.find(card=>card.entryId===entry.id&&card.kind==='meaning-reverse');
+ recordGrade(data,front.id,'good',AT);
+ recordGrade(data,reverse.id,'good',AT+60000);
+ const stats=dailyStats(data,AT+60000,{collection:a.id});
+ assert.deepEqual(stats.introducedByDirection,{'meaning-front':1,'meaning-reverse':1});
+ assert.deepEqual(stats.gradedByDirection,{'meaning-front':1,'meaning-reverse':1});
+ assert.equal(stats.newWordsToday,1);
+});
+
+test('malformed example arrays fail without mutating the original V5 data',()=>{
+ const {data,a}=setup();
+ const entry=addEntry(data,{lemma:'gehen',lang:'de',pos:'verb',meaning:'move',example:'Ich gehe.',collectionIds:[a.id]});
+ const raw=JSON.parse(JSON.stringify(data));
+ raw.version=5;
+ raw.entries.find(item=>item.id===entry.id).examples=['eins','zwei','drei','vier'];
+ const before=JSON.stringify(raw);
+ assert.throws(()=>readData(raw),/höchstens drei/);
+ assert.equal(JSON.stringify(raw),before);
 });
 
 test('grading a new card records its introduction once',()=>{
@@ -210,18 +351,56 @@ test('short-interval reviews become due on time, survive reloads, and count once
  assert.equal(dailyStats(restored,nextDueAt).reviewedToday,1);
 });
 
+test('<10-minute failures use a persistent episode without repeated lapse penalties',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const at=new Date(2026,10,29,9,0).getTime();
+ const {card}=addMeaning(data,a,'Episode');
+ setReviewed(card,at-DAY);
+ recordGrade(data,card.id,'again',at);
+ assert.equal(card.schedule.lapses,1);
+ assert.equal(card.schedule.episode.active,true);
+ assert.equal(card.schedule.episode.failureCount,1);
+ const stability=card.schedule.stability;
+ recordGrade(data,card.id,'again',at+10*60000);
+ assert.equal(card.schedule.lapses,1);
+ assert.equal(card.schedule.stability,stability);
+ assert.equal(card.schedule.episode.failureCount,2);
+ const restored=readData(JSON.parse(JSON.stringify(data)));
+ const restoredCard=restored.cards.find(item=>item.id===card.id);
+ assert.deepEqual(restoredCard.schedule.episode,card.schedule.episode);
+ recordGrade(restored,restoredCard.id,'good',at+20*60000);
+ assert.equal(restoredCard.schedule.episode,null);
+ recordGrade(restored,restoredCard.id,'again',at+DAY);
+ assert.equal(restoredCard.schedule.lapses,2);
+ assert.equal(restoredCard.schedule.episode.failureCount,1);
+});
+
+test('repeated <10-minute failures never create infinite immediate repetitions',()=>{
+ const {data,a}=setup({maxDaily:1});
+ const at=new Date(2026,10,29,9,0).getTime();
+ const {card}=addMeaning(data,a,'No infinite repeat');
+ setReviewed(card,at-DAY);
+ for(let i=0;i<6;i++)recordGrade(data,card.id,'again',at+i*10*60000);
+ assert.equal(card.schedule.episode.failureCount,6);
+ assert.equal(card.schedule.lapses,1);
+ assert.equal(card.schedule.dueAt,at+6*10*60000);
+ assert.equal(card.schedule.reps,7);
+ assert.equal(data.reviewLog.length,6);
+});
+
 test('review summaries use the earliest active card date and local date labels',()=>{
  const {data,a}=setup();
- const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',translation:'decision',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
  const cards=data.cards.filter(card=>card.entryId===entry.id);
- assert.equal(cards.length,3);
+ assert.equal(cards.length,4);
  setReviewed(cards.find(card=>card.kind==='meaning-front'),AT-2*DAY);
  setReviewed(cards.find(card=>card.kind==='article'),AT);
  setReviewed(cards.find(card=>card.kind==='plural'),AT+10*DAY);
+ setReviewed(cards.find(card=>card.kind==='meaning-reverse'),AT+20*DAY);
  const summary=getEntryReviewSummary(data,entry,AT);
  assert.equal(summary.state,'overdue');
  assert.equal(summary.nextDueAt,AT-2*DAY);
- assert.equal(summary.cards.length,3);
+ assert.equal(summary.cards.length,4);
  assert.equal(formatReviewDate(AT,AT),'Heute fällig');
  assert.match(formatReviewDate(AT-2*DAY,AT),/^Überfällig seit \d{2}\.\d{2}\.2026$/);
  assert.match(formatReviewDate(AT+DAY,AT),/^morgen, \d{2}\.\d{2}\.2026$/);
@@ -255,10 +434,18 @@ test('review summaries exclude archived, suspended, and invalid cards',()=>{
  const {data,a}=setup();
  const {entry,card}=addMeaning(data,a,'Archiviert');
  setReviewed(card,AT-DAY);card.archived=true;
+ const archivedReverse=data.cards.find(item=>item.entryId===entry.id&&item.kind==='meaning-reverse');
+ archivedReverse.archived=true;
  assert.equal(getEntryReviewSummary(data,entry,AT).state,'none');
  const suspended=addMeaning(data,a,'Ausgesetzt');
  setReviewed(suspended.card,AT-DAY);suspended.card.suspended=true;
+ const suspendedReverse=data.cards.find(item=>item.entryId===suspended.entry.id&&item.kind==='meaning-reverse');
+ suspendedReverse.suspended=true;
  assert.equal(getEntryReviewSummary(data,suspended.entry,AT).state,'none');
+ const reverse=addMeaning(data,a,'Rückwärts archiviert');
+ const reverseCard=data.cards.find(card=>card.entryId===reverse.entry.id&&card.kind==='meaning-reverse');
+ reverseCard.archived=true;
+ assert.equal(getEntryReviewSummary(data,reverse.entry,AT).state,'never');
  const verb=addEntry(data,{lemma:'sich freuen',lang:'de',pos:'verb',meaning:'',collectionIds:[a.id]});
  data.cards.push({id:'invalid-preposition',entryId:verb.id,kind:'prep',relationId:'missing',schedule:emptySchedule(AT)});
  assert.equal(getEntryReviewSummary(data,verb,AT).state,'none');
@@ -276,7 +463,7 @@ test('global new-exercise migration defaults to ten and preserves Lernplan setti
 
 test('later noun exercises require earlier successful reviews before a subsequent day',()=>{
  const {data,a}=setup();
- const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',translation:'decision',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
  ensureLearningPlan(data);
  data.settings.learningPlan.collections[a.id]={enabled:true,types:['meaning','article','plural'],weight:100};
  const meaning=data.cards.find(c=>c.entryId===entry.id&&c.kind==='meaning-front');
@@ -332,7 +519,7 @@ test('practice categories are independent and soon includes due and upcoming car
  early.schedule.dueAt=AT+8*3600000;
  assert.deepEqual(practiceCards(data,{collection:a.id,category:'difficult'},AT).map(c=>c.id),[early.id]);
  assert.deepEqual(practiceCards(data,{collection:a.id,category:'soon'},AT).map(c=>c.id),[early.id]);
- assert.equal(practiceCards(data,{collection:a.id,category:'all'},AT).length,3);
+ assert.equal(practiceCards(data,{collection:a.id,category:'all'},AT).length,6);
 });
 
 test('ten-minute practice uses an explicit current-day action and excludes yesterday and other ratings',()=>{
@@ -359,7 +546,7 @@ test('ten-minute practice uses an explicit current-day action and excludes yeste
 
 test('daily new-word count deduplicates exercise types and ignores practice/import/repeat evidence',()=>{
  const {data,a}=setup();
- const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
+ const entry=addEntry(data,{lemma:'die Entscheidung',lang:'de',pos:'noun',article:'die',meaning:'Wahl',translation:'decision',plural:'Entscheidungen',pluralForms:['Entscheidungen'],pluralVerified:true,pluralStatus:'verified',collectionIds:[a.id]});
  const cards=data.cards.filter(c=>c.entryId===entry.id);
  recordGrade(data,cards.find(c=>c.kind==='meaning-front').id,'good',AT);
  recordGrade(data,cards.find(c=>c.kind==='article').id,'good',AT+60000);
