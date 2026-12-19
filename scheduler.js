@@ -18,8 +18,14 @@ export function reviewResult(s, grade, settings={}, at=Date.now()) {
   const retention=clamp(Number(settings.retention)||0.90,0.8,0.95);
   const maxInterval=clamp(Number(settings.maxInterval)||365,1,36500);
   const priorReps=Math.max(0,+previous.reps||0);
+  const episode=previous.episode&&typeof previous.episode==='object'?previous.episode:null;
+  const activeEpisode=episode?.active===true;
+  const repeatedFailure=grade==='again'&&activeEpisode;
   let stability,difficulty;
-  if(!priorReps || previous.state==='new') {
+  if(repeatedFailure){
+   stability=oldS;
+   difficulty=oldD;
+  }else if(!priorReps || previous.state==='new') {
     stability=clamp(W[g-1],0.1,36500);
     difficulty=clamp(DIFF(g),1,10);
   } else {
@@ -42,12 +48,16 @@ export function reviewResult(s, grade, settings={}, at=Date.now()) {
   // Again = short relearning step; repeat later rather than consuming another daily unique-card slot.
   const retry = grade==='again';
   const dueAt = retry ? at+10*60000 : at+intervalDays*DAY;
+  const nextEpisode=grade==='again'
+   ?{active:true,failureCount:(activeEpisode?Number(episode.failureCount)||1:0)+1,startedAt:activeEpisode?episode.startedAt:at}
+   :null;
   return {
-    ...previous, reps:priorReps+1,lapses:(+previous.lapses||0)+(retry?1:0),
+    ...previous, reps:priorReps+1,lapses:(+previous.lapses||0)+(retry&&!activeEpisode?1:0),
     stability,difficulty,lastReview:at,dueAt,state:retry?'relearning':'review',lastGrade:grade,
-    eligibleAt:Number(previous.eligibleAt)||at
+    eligibleAt:Number(previous.eligibleAt)||at,episode:nextEpisode
   };
 }
+
 export function previewIntervals(schedule, settings={}, at=Date.now()) {
   return Object.fromEntries(Object.keys(GRADE).map(grade=>[grade,reviewResult(schedule,grade,settings,at).dueAt-at]));
 }

@@ -97,3 +97,19 @@
 .settings-collapsible summary::-webkit-details-marker{display:none}
 .settings-collapsible[open] summary span:last-child{transform:rotate(180deg)}
 .settings-collapsible .card{border:0;border-radius:0;margin:0}
+
+/* Collection rows keep their desktop layout and become compact cards on narrow screens. */
+.collection-list-row{display:block;padding:16px 2px}
+.collection-primary{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.collection-essential-actions{flex-wrap:wrap;justify-content:flex-end}
+.collection-secondary{margin-top:8px}
+.collection-secondary summary{padding:6px 0;color:#527063;font-size:12px}
+.collection-secondary .icon-btn{margin-top:6px}
+@media(max-width:700px){
+ .collection-list-row{padding:15px;border:1px solid var(--border);border-radius:15px;background:#fbfcf9;margin:10px 0}
+ .collection-primary{align-items:flex-start;flex-direction:column}
+ .collection-essential-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .collection-essential-actions .btn{width:100%;min-height:42px;padding:9px 8px}
+ .collection-secondary summary{min-height:38px;padding:9px 0}
+ .collection-secondary .icon-btn{width:100%;min-height:42px}
+}

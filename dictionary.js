@@ -23,17 +23,19 @@ function parseGerman(raw){
  const translation=/\{\{Ü\|en\|([^}|]+)[^}]*\}\}/i.exec(body)?.[1]?.trim()||'';
  const pos=/\{\{Wortart\|([^|}]+)\|Deutsch\}\}/.exec(body)?.[1]||'';
  const posMap={'Substantiv':'noun','Verb':'verb','Adjektiv':'adjective','Adverb':'adverb'};
- return {meaning:sections.Bedeutungen[0]?.slice(0,260)||'',synonyms:sections.Synonyme.slice(0,2).join('; ').slice(0,240),antonyms:sections.Gegenwörter.slice(0,2).join('; ').slice(0,240),example:sections.Beispiele[0]?.slice(0,300)||'',article,plural:pluralForms[0]||'',pluralForms,pluralStatus,pluralVerified:pluralStatus==='verified',pluralSource:'Wiktionary · Nominativ Plural',translation,pos:posMap[pos]||'',source:'Wiktionary',confidence:'Wiktionary · bitte prüfen'};
+ const examples=sections.Beispiele.slice(0,3).map(value=>value.slice(0,300));
+ return {meaning:sections.Bedeutungen[0]?.slice(0,260)||'',synonyms:sections.Synonyme.slice(0,2).join('; ').slice(0,240),antonyms:sections.Gegenwörter.slice(0,2).join('; ').slice(0,240),example:examples[0]||'',examples,article,plural:pluralForms[0]||'',pluralForms,pluralStatus,pluralVerified:pluralStatus==='verified',pluralSource:'Wiktionary · Nominativ Plural',translation,pos:posMap[pos]||'',source:'Wiktionary',confidence:'Wiktionary · bitte prüfen'};
 }
 const localEntry=q=>{
  const k=normalizeLemma(q).toLocaleLowerCase('de-DE').replace(/^sich\s+/,'').replace(/\s+sein$/,'');
  const found=Object.entries(offline).find(([key])=>normalizeLemma(key).toLocaleLowerCase('de-DE').replace(/^sich\s+/,'').replace(/\s+sein$/,'')===k);
- return found?{...found[1],source:'Wortnebel (offline)',confidence:'Lokaler Eintrag · bitte prüfen'}:null;
+ return found?{...found[1],examples:[found[1].example||'','',''],source:'Wortnebel (offline)',confidence:'Lokaler Eintrag · bitte prüfen'}:null;
 };
+export const lookupResponseIsCurrent=(request,current,dialogOpen,currentWord,requestedWord)=>request===current&&dialogOpen&&currentWord===requestedWord;
 export async function lookupVocabulary(word,{consent=false,lang='de'}={}){
  if(lang!=='de')return {result:null,notice:'Englische Wörter bitte manuell ergänzen.'};
  const query=normalizeLemma(word), local=localEntry(word)||{}, explicitArticle=articleFrom(word);
- const result={...local,article:explicitArticle||local.article||''};
+ const result={...local};if(explicitArticle)result.article=explicitArticle;
  if(!consent)return {result:Object.keys(result).length?result:null,notice:'Online-Suche ist deaktiviert. Offline-Einträge sind verfügbar.'};
  let notice='Wiktionary nicht erreichbar; lokale Einträge (falls vorhanden) angezeigt.';
  for(const title of [...new Set([query,query.replace(/^sich\s+/i,''),query.charAt(0).toUpperCase()+query.slice(1)].filter(Boolean))]){
