@@ -95,3 +95,8 @@ test('Stage 6 keeps collection actions and adds compact mobile layout hooks',()=
  assert.match(css,/@media\(max-width:700px\)\{[\s\S]*\.collection-essential-actions\{width:100%;display:grid/);
  assert.match(css,/\.collection-essential-actions \.btn\{width:100%;min-height:42px/);
 });
+
+test('study keyboard shortcuts ignore editable text fields',()=>{
+ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/event\.target instanceof HTMLElement&&\(event\.target\.matches\('input, textarea, select'\)\|\|event\.target\.isContentEditable\)\)return/);
+});

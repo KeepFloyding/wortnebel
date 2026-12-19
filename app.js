@@ -641,7 +641,7 @@ $('#backup-input').addEventListener('change',event=>{if(event.target.files[0])re
 $('#vocab-input').addEventListener('change',event=>{if(event.target.files[0])previewVocabularyFile(event.target.files[0]);});
 $('#edit-dialog').addEventListener('click',event=>{if(event.target.id==='edit-dialog')closeDialog();});
 $('#edit-dialog').addEventListener('cancel',()=>{pendingFullBackup=null;});
-document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
+document.addEventListener('keydown',event=>{if($('#edit-dialog').open)return;if(event.target instanceof HTMLElement&&(event.target.matches('input, textarea, select')||event.target.isContentEditable))return;if(view==='study'&&session){if(event.code==='Space'){event.preventDefault();if(!session.revealed){session.revealed=true;render();}}if(session.mode==='practice'&&session.revealed&&event.code==='ArrowRight'){event.preventDefault();nextPractice();}
  if(session.mode!=='practice'&&session.revealed&&['1','2','3','4'].includes(event.key)){event.preventDefault();grade(['again','hard','good','easy'][Number(event.key)-1]);}}});
 render();
 if(localStorage.getItem(STARTER_LISTS_KEY)!=='1')addStarterVocabulary();
