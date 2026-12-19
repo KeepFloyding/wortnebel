@@ -58,7 +58,7 @@ test('Stage 3C renders separate two-way meaning exercises',()=>{
  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/kind==='meaning-front'\?'Deutsch → Englisch':kind==='meaning-reverse'\?'Englisch → Deutsch'/);
  assert.match(app,/if\(c\.kind==='meaning-reverse'\)/);
- assert.match(app,/prompt=e\.lemma;answer=e\.translation/);
+ assert.match(app,/prompt=e\.lemma;answer=e\.meaning/);
  assert.match(app,/Bedeutung: \$\{H\(e\.meaning\)\}/);
  assert.match(app,/details=`\${e\.meaning\?`<div class="review-explain">Bedeutung: \$\{H\(e\.meaning\)\}<\/div>`:''}/);
  assert.match(app,/prompt=e\.translation;answer=e\.article\?`\${e\.article\} \${e\.lemma\}`:e\.lemma/);

@@ -213,8 +213,8 @@ function studyView(){
  const writtenSentence=session.writtenSentence||'';
  let prompt='',answer='',hint='',details='';
  if(c.kind==='meaning-front'){
-  prompt=e.lemma;answer=e.translation;
-  details=`${e.meaning?`<div class="review-explain">Bedeutung: ${H(e.meaning)}</div>`:''}${storedExamples.map(example=>`<div class="review-explain example">${H(example)}</div>`).join('')}`;
+  prompt=e.lemma;answer=e.meaning;
+  details=`${e.translation?`<div class="review-explain">Englisch: ${H(e.translation)}</div>`:''}${storedExamples.map(example=>`<div class="review-explain example">${H(example)}</div>`).join('')}`;
  }
  if(c.kind==='meaning-reverse'){
   prompt=e.translation;answer=e.article?`${e.article} ${e.lemma}`:e.lemma;
